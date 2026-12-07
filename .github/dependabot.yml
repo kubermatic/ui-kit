@@ -30,8 +30,7 @@ updates:
       - dependencies
       - ok-to-test
     commit-message:
-      prefix: chore(deps)
-      prefix-development: chore(deps-dev)
+      prefix: chore
       include: scope
     versioning-strategy: increase
 
