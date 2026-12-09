@@ -18,6 +18,7 @@ import { createContext, useContext } from 'react';
 import type { KdpClient } from '../client/client.js';
 import type { ConnectOutcome } from '../client/connect.js';
 import type { EmbedContext, Theme } from '../protocol/messages.js';
+import type { Registry } from './registry.js';
 
 type Failed<O extends ConnectOutcome> = O extends { status: 'connected' }
   ? never
@@ -42,6 +43,9 @@ export type KdpConnection =
 export type KdpState = KdpConnection['state'];
 
 export const KdpContext = createContext<KdpConnection | undefined>(undefined);
+
+/** The provider's invalidation registry; internal to the bindings. */
+export const KdpRegistryContext = createContext<Registry | undefined>(undefined);
 
 /** The connection to the Dashboard. Must be used under a `KdpProvider`. */
 export function useKdp(): KdpConnection {

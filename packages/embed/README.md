@@ -28,21 +28,21 @@ switch (outcome.status) {
     const { client } = outcome;
     applyTheme(client.context.theme);
     client.on('theme', applyTheme);
-    client.on('disconnected', () => showMessage('The Dashboard closed the connection.'));
-    renderList(await client.listObjects('LLMAccess'));
+    client.on('disconnected', () => showMessage('The dashboard closed the connection.'));
+    renderList(await client.listObjects('Queue'));
     break;
   }
   case 'not-embedded':
-    showMessage('Open this page from the KDP Dashboard.');
+    showMessage('Open this page from the KDP dashboard.');
     break;
   case 'version-mismatch':
-    showMessage(`This page does not support Dashboard protocol ${outcome.hostProtocolVersion}.`);
+    showMessage(`This page does not support dashboard protocol ${outcome.hostProtocolVersion}.`);
     break;
   case 'refused':
-    showMessage(`The Dashboard refused this page: ${outcome.reason}.`);
+    showMessage(`The dashboard refused this page: ${outcome.reason}.`);
     break;
   case 'timed-out':
-    showMessage('Could not connect to the Dashboard.');
+    showMessage('Could not connect to the dashboard.');
     break;
 }
 ```
@@ -50,41 +50,37 @@ switch (outcome.status) {
 ### React
 
 `KdpProvider` connects on mount and closes the connection on unmount. `useKdp()` returns the
-connection, `useKdpTheme()` the Dashboard's current theme.
+connection, `useKdpTheme()` the Dashboard's current theme, and the read hooks load data through the
+provider's client.
 
 ```tsx
-import { useEffect, useState } from 'react';
-
-import type { KdpObject } from '@kubermatic/embed';
-import { KdpProvider, useKdp, useKdpTheme } from '@kubermatic/embed/react';
+import { KdpProvider, useKdp, useKdpList, useKdpTheme } from '@kubermatic/embed/react';
 
 export function App() {
   return (
     <KdpProvider options={{ expectedOrigins: ['https://kdp.example.com'] }}>
-      <Accesses />
+      <Queues />
     </KdpProvider>
   );
 }
 
-function Accesses() {
+function Queues() {
   const { state, client, context } = useKdp();
   const theme = useKdpTheme();
-  const [accesses, setAccesses] = useState<KdpObject[]>([]);
-
-  useEffect(() => {
-    void client?.listObjects('LLMAccess').then(setAccesses, () => setAccesses([]));
-  }, [client]);
+  const queues = useKdpList('Queue');
 
   if (state === 'connecting') return <p>Connecting…</p>;
-  if (!client) return <p>Open this page from the KDP Dashboard ({state}).</p>;
+  if (!client) return <p>Open this page from the KDP dashboard ({state}).</p>;
 
   return (
     <main data-theme={theme}>
-      {state === 'disconnected' && <p role="alert">The Dashboard closed the connection.</p>}
+      {state === 'disconnected' && <p role="alert">The dashboard closed the connection.</p>}
       <h1>{context.service.name}</h1>
+      {queues.status === 'loading' && <p>Loading…</p>}
+      {queues.error && <p role="alert">{queues.error.message}</p>}
       <ul>
-        {accesses.map((access) => (
-          <li key={access.metadata.name}>{access.metadata.name}</li>
+        {queues.data?.map((queue) => (
+          <li key={queue.metadata.name}>{queue.metadata.name}</li>
         ))}
       </ul>
     </main>
@@ -101,6 +97,156 @@ function Accesses() {
 
 `useKdp()` throws outside a `KdpProvider`. `options` is required unless you pass a `client`, and
 is read once, on mount. Unmounting the provider aborts a pending handshake.
+
+Each read operation of the client has a hook. Every hook takes the client method's arguments in the
+same order, with `namespace` moved into a trailing options object (omitted when not set). The
+object-returning hooks take a type parameter, e.g. `useKdpObject<Queue>(...)`.
+
+| Hook                                                               | Client method     | `data`          | Refreshes after writes of |
+| ------------------------------------------------------------------ | ----------------- | --------------- | ------------------------- |
+| `useKdpList<T>(kind, { namespace, enabled })`                      | `listObjects`     | `T[]`           | `kind`                    |
+| `useKdpObject<T>(kind, name, { namespace, enabled })`              | `getObject`       | `T`             | `kind`                    |
+| `useKdpRelated<T>(kind, name, identifier, { namespace, enabled })` | `getRelated`      | `T[]`           | any kind                  |
+| `useKdpFieldOptions(kind, field, { namespace, enabled })`          | `getFieldOptions` | `FieldOption[]` | any kind                  |
+| `useKdpCan(verb, kind, { namespace, enabled })`                    | `can`             | `boolean`       | `kind`                    |
+
+| Result field | Meaning                                                                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`     | `idle` while the provider has no client (connecting, or not connected) or `enabled` is `false`, `loading` on the first load and after the arguments change, then `success` or `error` |
+| `data`       | The last successful result for the current arguments, `undefined` before it. Kept while refreshing, after a failed refetch and after a disconnect                                     |
+| `error`      | The `KdpEmbedError` of the last request, set while `status` is `error`                                                                                                                |
+| `refreshing` | A refetch, or a refresh after a write, is in flight; `status` and `data` stay as they are until it settles                                                                            |
+| `refetch`    | Sends the request again; does nothing while `enabled` is `false`                                                                                                                      |
+
+A hook sends its request when it mounts and again only when an argument changes by value, so an
+inline options object is fine. Only the response to the latest request is applied. Each mounted hook
+sends its own request; nothing is cached or shared between hooks, and `useKdpCan` asks the
+Dashboard every time. Once the connection ends, hooks keep their data and send nothing on their own.
+
+Every read hook takes `enabled`, `true` by default. While it is `false`, the hook reports `idle`,
+sends no request, does not refresh after writes and does not poll, and `refetch` does nothing. Once
+it becomes `true`, the hook loads as on its first load. Use it to wait for an argument, e.g. a
+detail pane that loads only once a queue is selected:
+
+```tsx
+import { useKdpObject } from '@kubermatic/embed/react';
+
+function QueueDetails({ selected }: { selected?: string }) {
+  const queue = useKdpObject('Queue', selected ?? '', {
+    namespace: 'default',
+    enabled: selected !== undefined,
+  });
+
+  if (queue.status === 'idle') return <p>Select a queue.</p>;
+  if (!queue.data) return <p>Loading…</p>;
+  return <pre>{JSON.stringify(queue.data, null, 2)}</pre>;
+}
+```
+
+Each write operation has a hook too. `mutate` takes the client method's arguments after `kind`,
+in the same order. It never rejects: it resolves with the client method's result, or with
+`undefined` when the write failed, which `status` and `error` then report, so an event handler can
+call it without handling its promise. `mutateAsync` takes the same arguments and resolves or
+rejects as the client method does, for `await` in a `try`/`catch`; it updates the hook the same
+way.
+
+| Hook                             | `mutate` arguments          | Resolves to |
+| -------------------------------- | --------------------------- | ----------- |
+| `useKdpCreate<T>(kind, options)` | `(object: T, namespace?)`   | `T`         |
+| `useKdpPatch<T>(kind, options)`  | `(name, patch, namespace?)` | `T`         |
+| `useKdpDelete(kind, options)`    | `(name, namespace?)`        | `null`      |
+
+| Result field  | Meaning                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `mutate`      | Performs the write; never rejects, resolves with `undefined` when the write failed. Its identity is stable across renders |
+| `mutateAsync` | Performs the write; resolves or rejects as the client method does. Its identity is stable across renders                  |
+| `status`      | `idle` until the first call and after `reset`, `loading` while the latest call is in flight, then `success` or `error`    |
+| `error`       | The `KdpEmbedError` of the latest call, set while `status` is `error`                                                     |
+| `reset`       | Returns to `idle`; a call still in flight no longer changes `status`                                                      |
+
+When calls overlap, `status` follows the latest one. A hook that unmounted stops updating its
+state, but its write still refreshes reads. Without a client (while connecting, or when not
+connected), the hook reports `error` with code `disconnected`, and `mutateAsync` rejects with it.
+
+The result and option types are exported too: `KdpReadResult<T>`, `KdpReadStatus`,
+`KdpReadOptions`, `KdpPollingReadOptions<T>`, `RefetchInterval<T>`, `KdpWriteResult<A, R>`,
+`KdpWriteStatus` and `KdpWriteOptions`.
+
+```tsx
+import { useKdpDelete } from '@kubermatic/embed/react';
+
+function DeleteQueue({ name }: { name: string }) {
+  const remove = useKdpDelete('Queue');
+
+  return (
+    <>
+      <button
+        disabled={remove.status === 'loading'}
+        onClick={() => void remove.mutate(name, 'default')}
+      >
+        Delete {name}
+      </button>
+      {remove.error && <p role="alert">{remove.error.message}</p>}
+    </>
+  );
+}
+```
+
+Once a create, patch or delete through the provider's client settles, mounted read hooks refresh:
+
+- `useKdpList`, `useKdpObject` and `useKdpCan` of the written kind, in every namespace, whatever
+  namespace the write used.
+- `useKdpRelated` and `useKdpFieldOptions` after a write of any kind.
+- The reads of each kind in the write hook's `invalidates` option, e.g.
+  `useKdpCreate('Queue', { invalidates: ['Subscription'] })` when creating a queue also changes
+  subscriptions. It is compared by value, so an inline array is fine.
+
+This happens after a failed write too, since it may have changed something before failing, except
+when the Dashboard refused it at the boundary (`error.isBoundary`). It covers writes made with the
+write hooks and writes made directly on `useKdp().client`, even after the writing component
+unmounted. Writes on a client not obtained from `useKdp()` do not refresh hooks, including one you
+got from `connect()` yourself and the `host.client` you passed to the provider in a test. Tests
+that count client calls will see these refreshes as further `listObjects`, `getObject` and similar
+calls.
+
+#### Polling
+
+`useKdpList`, `useKdpObject` and `useKdpRelated` take `refetchIntervalMs`: a number of
+milliseconds, `false`, or a function of the current data returning either. The next poll is
+scheduled once the previous request settled, so polls never overlap, and any refetch, including a
+refresh after a write, restarts the countdown. Polls set `refreshing`, never `status: 'loading'`;
+a failed poll sets `error`, keeps `data` and polling continues.
+
+Use the function form to wait for a controller to finish, e.g. after a create:
+
+```tsx
+import type { KdpObject } from '@kubermatic/embed';
+import { useKdpObject } from '@kubermatic/embed/react';
+
+interface Queue extends KdpObject {
+  status?: { conditions?: { type: string; status: string }[] };
+}
+
+const isReady = (queue: Queue | undefined) =>
+  queue?.status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'True') ?? false;
+
+function QueueStatus({ name }: { name: string }) {
+  const queue = useKdpObject<Queue>('Queue', name, {
+    namespace: 'default',
+    refetchIntervalMs: (data) => (isReady(data) ? false : 2000),
+  });
+
+  if (!queue.data) return <p>Loading…</p>;
+  return <p>{isReady(queue.data) ? 'Ready' : 'Provisioning…'}</p>;
+}
+```
+
+Intervals below 1000 ms are raised to 1000 ms: each poll is a Kube API request the Dashboard makes
+under the user's token, and the bound keeps a typo from flooding the API. A changed interval
+applies to the next poll without fetching at once; an inline function does not restart polling.
+Polling pauses while the page is hidden (`document.visibilityState`) and catches up when it
+becomes visible, fetching at once if a poll came due meanwhile. It does not run without a client and
+stops for good once the connection ends.
 
 ## `connect(options)`
 
@@ -140,9 +286,9 @@ one of five outcomes. It rejects when `signal` aborts, and with a `TypeError` wh
 `client.status` is `connected` or `disconnected`; `client.hostProtocolVersion` is the Dashboard's
 protocol version.
 
-Every `kind` argument is a kind name from `context.kinds`, such as `LLMAccess`. Every method returns
+Every `kind` argument is a kind name from `context.kinds`, such as `Queue`. Every method returns
 a promise that rejects with a [`KdpEmbedError`](#errors). The object methods take a type parameter
-for the object shape (`client.getObject<LLMAccess>(…)`); it is not checked at runtime.
+for the object shape (`client.getObject<Queue>(…)`); it is not checked at runtime.
 
 | Method                                           | Resolves with                                  |
 | ------------------------------------------------ | ---------------------------------------------- |
@@ -158,21 +304,21 @@ for the object shape (`client.getObject<LLMAccess>(…)`); it is not checked at 
 | `close()`                                        | — ends the connection; idempotent              |
 
 ```ts
-const accesses = await client.listObjects('LLMAccess');
-const access = await client.getObject('LLMAccess', 'team-a', 'default');
+const queues = await client.listObjects('Queue');
+const queue = await client.getObject('Queue', 'orders', 'default');
 
 await client.createObject(
-  'LLMAccess',
-  { metadata: { name: 'team-b' }, spec: { model: 'llama' } },
+  'Queue',
+  { metadata: { name: 'invoices' }, spec: { plan: 'small' } },
   'default',
 );
-await client.patchObject('LLMAccess', 'team-a', { spec: { model: 'mistral' } }, 'default');
+await client.patchObject('Queue', 'orders', { spec: { plan: 'large' } }, 'default');
 
-if (await client.can('delete', 'LLMAccess', 'default')) {
-  await client.deleteObject('LLMAccess', 'team-b', 'default');
+if (await client.can('delete', 'Queue', 'default')) {
+  await client.deleteObject('Queue', 'invoices', 'default');
 }
 
-const secrets = await client.getRelated('LLMAccess', 'team-a', 'connection-details', 'default');
+const credentials = await client.getRelated('Queue', 'orders', 'credentials', 'default');
 ```
 
 - **Namespaces.** An omitted `namespace` is sent as omitted, and the Dashboard decides what it
@@ -217,11 +363,11 @@ and a `kind` derived from the code. `isBoundary` is shorthand for `kind === 'bou
 import { isKdpEmbedError } from '@kubermatic/embed';
 
 try {
-  await client.deleteObject('LLMAccess', 'team-a', 'default');
+  await client.deleteObject('Queue', 'orders', 'default');
 } catch (error) {
   if (!isKdpEmbedError(error)) throw error;
-  if (error.isBoundary) showMessage('This extension may not delete accesses.');
-  else if (error.code === 'forbidden') showMessage('You may not delete this access.');
+  if (error.isBoundary) showMessage('This extension may not delete queues.');
+  else if (error.code === 'forbidden') showMessage('You may not delete this queue.');
   else showMessage(error.message);
 }
 ```
@@ -247,9 +393,9 @@ Dashboard.
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `context`       | Merged over a default context (workspace `demo`, service `demo`, theme `light`). Without `kinds`, every seeded kind is offered                                               |
 | `clusterScoped` | Kinds that are cluster-scoped; every other kind is namespaced                                                                                                                |
-| `objects`       | The objects each kind starts with, e.g. `{ LLMAccess: [...] }`. Copied; an omitted namespace matches any                                                                     |
+| `objects`       | The objects each kind starts with, e.g. `{ Queue: [...] }`. Copied; an omitted namespace matches any                                                                         |
 | `related`       | What `getRelated` returns, keyed by `` `${kind}/${name}/${identifier}` ``; other keys of a seeded source return `[]`                                                         |
-| `fieldOptions`  | What `getFieldOptions` returns per kind and field, e.g. `{ LLMAccess: { 'spec.llmModels[].id': [...] } }`                                                                    |
+| `fieldOptions`  | What `getFieldOptions` returns per kind and field, e.g. `{ Queue: { 'spec.plan': [...] } }`                                                                                  |
 | `can`           | The answer to every `can`, or a function `({ verb, kind, namespace }) => boolean`. Defaults to `true`; a kind outside `context.kinds` is always `false`, as on the Dashboard |
 | `fail`          | Makes an operation always fail with a code, e.g. `{ deleteObject: 'not-consented' }`                                                                                         |
 
@@ -260,18 +406,24 @@ changes), `notifyTheme(theme)` and `close()`, which disconnects the client as th
 import { createMockHost } from '@kubermatic/embed/testing';
 
 const host = createMockHost({
-  objects: { LLMAccess: [{ metadata: { name: 'team-a', namespace: 'default' }, spec: {} }] },
+  objects: {
+    Queue: [{ metadata: { name: 'orders', namespace: 'default' }, spec: { plan: 'small' } }],
+  },
   related: {
-    'LLMAccess/team-a/connection-details': [
-      { apiVersion: 'v1', kind: 'Secret', metadata: { name: 'team-a-key', namespace: 'default' } },
+    'Queue/orders/credentials': [
+      {
+        apiVersion: 'v1',
+        kind: 'Secret',
+        metadata: { name: 'orders-credentials', namespace: 'default' },
+      },
     ],
   },
   can: ({ verb }) => verb !== 'delete',
   fail: { deleteObject: 'not-consented' },
 });
 
-await host.client.patchObject('LLMAccess', 'team-a', { spec: { model: 'llama' } }, 'default');
-expect(host.objects.LLMAccess?.[0]?.spec).toEqual({ model: 'llama' });
+await host.client.patchObject('Queue', 'orders', { spec: { plan: 'large' } }, 'default');
+expect(host.objects.Queue?.[0]?.spec).toEqual({ plan: 'large' });
 host.close();
 ```
 
@@ -284,19 +436,19 @@ import { render, screen } from '@testing-library/react';
 import { KdpProvider } from '@kubermatic/embed/react';
 import { createMockHost } from '@kubermatic/embed/testing';
 
-it('lists the accesses', async () => {
+it('lists the queues', async () => {
   const host = createMockHost({
-    context: { service: { id: 'llm', name: 'LLM' } },
-    objects: { LLMAccess: [{ metadata: { name: 'team-a', namespace: 'default' } }] },
+    context: { service: { id: 'queues', name: 'Example Queues' } },
+    objects: { Queue: [{ metadata: { name: 'orders', namespace: 'default' } }] },
   });
 
   render(
     <KdpProvider client={host.client}>
-      <Accesses />
+      <Queues />
     </KdpProvider>,
   );
 
-  expect(await screen.findByText('team-a')).toBeInTheDocument();
+  expect(await screen.findByText('orders')).toBeInTheDocument();
   host.close();
 });
 ```
@@ -311,17 +463,17 @@ objects page) or a `ServiceObjectContextMenu` (an entry in a service object's me
 apiVersion: ui.kdp.k8c.io/v1alpha1
 kind: ServiceInstancePageButton
 metadata:
-  name: llm-console
+  name: queue-console
 spec:
-  title: 'LLM Console'
-  description: 'Manage LLM accesses'
+  title: 'Queue Console'
+  description: 'Manage your queues'
   target:
     embedded:
-      url: 'https://llm.example.com/kdp/console?workspace={{workspace}}'
+      url: 'https://console.provider.example/queues?workspace={{workspace}}'
       access:
         - resources:
-            - group: ai.kdp.k8c.io
-              kind: LLMAccess
+            - group: queues.provider.example
+              kind: Queue
           verbs: ['create', 'patch', 'delete']
 ```
 
@@ -365,20 +517,20 @@ never runs or never reaches the Dashboard, and `connect()` (or `useKdp().state`)
 ## Related objects
 
 `getRelated` returns objects that the api-syncagent links to a service object through the
-related-resources annotation, e.g. on an `LLMAccess`:
+related-resources annotation, e.g. on a `Queue`:
 
 ```yaml
 annotations:
-  related-resources.syncagent.kcp.io/connection-details.0: '{"namespace":"default","name":"team-a-key","apiVersion":"v1","kind":"Secret"}'
+  related-resources.syncagent.kcp.io/credentials.0: '{"namespace":"default","name":"orders-credentials","apiVersion":"v1","kind":"Secret"}'
 ```
 
-The identifier (`connection-details`) is the `related[].identifier` from your `PublishedResource`.
+The identifier (`credentials`) is the `related[].identifier` from your `PublishedResource`.
 Because a provider could annotate any object, the Dashboard also requires each related object to
 carry a label naming the source resource as `<plural>.<group>`:
 
 ```yaml
 labels:
-  services.kdp.k8c.io/owned-by: llmaccesses.ai.kdp.k8c.io
+  services.kdp.k8c.io/owned-by: queues.queues.provider.example
 ```
 
 Objects without that label, or with one naming another resource, are left out of the result.
@@ -387,21 +539,21 @@ Objects without that label, or with one naming another resource, are left out of
 
 `getFieldOptions(kind, field, namespace?)` returns the value choices that the CRD of `kind` declares
 for `field`, as `{ value, label }` pairs: the same list the Dashboard's own form shows for that
-field. Use it to fill a picker, e.g. the models an `LLMAccess` may reference:
+field. Use it to fill a picker, e.g. the plans a `Queue` may use:
 
 ```ts
-const models = await client.getFieldOptions('LLMAccess', 'spec.llmModels[].id', 'default');
-renderPicker(models.map(({ value, label }) => ({ id: value, name: label })));
+const plans = await client.getFieldOptions('Queue', 'spec.plan', 'default');
+renderPicker(plans.map(({ value, label }) => ({ id: value, name: label })));
 ```
 
 - **Field paths** are dot-separated property names rooted at the object, with `[]` after a property
-  whose value is an array, to step into its items: `spec.llmModels[].id` is the `id` of each item of
-  `spec.llmModels`. A path names a schema field only; it carries no URL or query. An empty path or
-  an empty segment (`spec..id`) fails with `invalid-payload`.
+  whose value is an array, to step into its items: `spec.consumers[].name` is the `name` of each
+  item of `spec.consumers`. A path names a schema field only; it carries no URL or query. An empty
+  path or an empty segment (`spec..name`) fails with `invalid-payload`.
 - **The source** is the field source the CRD author declared on that field (a `kdp:options` block).
   The Dashboard resolves it in the current workspace and namespace and fetches the options with the
-  user's credentials. A `vwcatalog` source reads the service catalog, so its kinds (here `LLMModel`)
-  need not be among `context.kinds`. A `local` source must list one of the service's kinds, since
+  user's credentials. A `vwcatalog` source reads the service catalog, so its kinds need not be among
+  `context.kinds`. A `local` source must list one of the service's kinds, since
   your page receives whatever its templates project; one that lists anything else, such as Secrets,
   fails with `out-of-scope` (the Dashboard's own forms still use it). A field without a declared
   source fails with `not-found`.

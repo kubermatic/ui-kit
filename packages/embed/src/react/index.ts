@@ -14,4 +14,24 @@
  * limitations under the License.
  */
 export { type KdpConnection, type KdpState, useKdp, useKdpTheme } from './hooks.js';
+export {
+  type KdpWriteOptions,
+  type KdpWriteResult,
+  type KdpWriteStatus,
+  useKdpCreate,
+  useKdpDelete,
+  useKdpPatch,
+} from './mutations.js';
 export { type KdpProviderProps, KdpProvider } from './provider.js';
+export {
+  type KdpPollingReadOptions,
+  type KdpReadOptions,
+  type KdpReadResult,
+  type KdpReadStatus,
+  type RefetchInterval,
+  useKdpCan,
+  useKdpFieldOptions,
+  useKdpList,
+  useKdpObject,
+  useKdpRelated,
+} from './queries.js';
