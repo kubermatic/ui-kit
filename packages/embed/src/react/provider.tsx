@@ -25,7 +25,9 @@ import {
 
 import type { KdpClient } from '../client/client.js';
 import { type ConnectOptions, type ConnectOutcome, connect } from '../client/connect.js';
-import { type KdpConnection, KdpContext } from './hooks.js';
+import { type KdpConnection, KdpContext, KdpRegistryContext } from './hooks.js';
+import { createRegistry } from './registry.js';
+import { wrapClient } from './wrap-client.js';
 
 export type KdpProviderProps = { children?: ReactNode } & (
   | {
@@ -46,6 +48,7 @@ export type KdpProviderProps = { children?: ReactNode } & (
 /** Connects to the Dashboard on mount and closes the connection on unmount. */
 export function KdpProvider({ children, client: injected, options }: KdpProviderProps) {
   const [outcome, setOutcome] = useState<ConnectOutcome>();
+  const [registry] = useState(createRegistry);
   const optionsRef = useRef(options);
 
   useEffect(() => {
@@ -90,11 +93,16 @@ export function KdpProvider({ children, client: injected, options }: KdpProvider
   const context = useSyncExternalStore(subscribe, getContext, getContext);
   const status = useSyncExternalStore(subscribe, getStatus, getStatus);
 
+  const wrapped = useMemo(
+    () => client && wrapClient(client, registry.invalidate),
+    [client, registry],
+  );
+
   const value = useMemo<KdpConnection>(() => {
-    if (client && context) {
+    if (wrapped && context) {
       return {
         state: status === 'disconnected' ? 'disconnected' : 'connected',
-        client,
+        client: wrapped,
         context,
         outcome: injected ? undefined : handshake,
       };
@@ -102,7 +110,11 @@ export function KdpProvider({ children, client: injected, options }: KdpProvider
     // TypeScript cannot pair `state` with the matching `outcome` member on its own.
     if (outcome && !handshake) return { state: outcome.status, outcome } as KdpConnection;
     return { state: 'connecting' };
-  }, [client, context, status, outcome, injected, handshake]);
+  }, [wrapped, context, status, outcome, injected, handshake]);
 
-  return <KdpContext value={value}>{children}</KdpContext>;
+  return (
+    <KdpRegistryContext value={registry}>
+      <KdpContext value={value}>{children}</KdpContext>
+    </KdpRegistryContext>
+  );
 }

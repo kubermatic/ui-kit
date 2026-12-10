@@ -15,12 +15,12 @@
  */
 
 import { act, render, renderHook, screen } from '@testing-library/react';
-import { Component, type ReactNode, StrictMode } from 'react';
+import { Component, type ReactNode, StrictMode, useContext } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type ConnectOptions, type ConnectOutcome, connect } from '../client/connect.js';
 import { type MockHost, createMockHost } from '../testing/mock-host.js';
-import { useKdp, useKdpTheme } from './hooks.js';
+import { KdpRegistryContext, useKdp, useKdpTheme } from './hooks.js';
 import { KdpProvider } from './provider.js';
 
 vi.mock('../client/connect.js', () => ({ connect: vi.fn() }));
@@ -135,12 +135,12 @@ describe('KdpProvider', () => {
 
   it('closes the client on unmount', async () => {
     const host = mockHost();
-    const { unmount } = render(
-      <KdpProvider options={ANY}>
-        <Probe />
-      </KdpProvider>,
-    );
+    const { result, unmount } = renderHook(useKdp, {
+      wrapper: ({ children }) => <KdpProvider options={ANY}>{children}</KdpProvider>,
+    });
     await settle(0, connected(host));
+    expect(result.current.client).not.toBe(host.client);
+    expect(result.current.client?.status).toBe('connected');
     unmount();
     expect(host.client.status).toBe('disconnected');
   });
@@ -302,6 +302,49 @@ describe('KdpProvider', () => {
     );
     await settle(0, { status: 'timed-out' });
     expect(text()).toContain('connecting');
+  });
+});
+
+describe('KdpProvider client', () => {
+  function useBindings() {
+    return { connection: useKdp(), registry: useContext(KdpRegistryContext) };
+  }
+
+  it('refreshes registered reads after a direct client write', async () => {
+    const host = mockHost({
+      objects: { LLMAccess: [{ metadata: { name: 'a', namespace: 'x' } }] },
+    });
+    const { result } = renderHook(useBindings, {
+      wrapper: ({ children }) => <KdpProvider client={host.client}>{children}</KdpProvider>,
+    });
+    const refresh = vi.fn();
+    const other = vi.fn();
+    result.current.registry!.register('LLMAccess', refresh);
+    result.current.registry!.register('Prompt', other);
+
+    await act(() => result.current.connection.client!.deleteObject('LLMAccess', 'a', 'x'));
+
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(other).not.toHaveBeenCalled();
+    expect(host.objects.LLMAccess).toEqual([]);
+  });
+
+  it('keeps the wrapped client and registry stable across rerenders', async () => {
+    const host = mockHost();
+    const { result, rerender } = renderHook(useBindings, {
+      wrapper: ({ children }) => <KdpProvider client={host.client}>{children}</KdpProvider>,
+    });
+    const { connection, registry } = result.current;
+    expect(connection.client).not.toBe(host.client);
+    rerender();
+    const changed = new Promise((resolve) => host.client.on('theme', resolve));
+    await act(async () => {
+      host.notifyTheme('dark');
+      await changed;
+    });
+    expect(result.current.connection.context?.theme).toBe('dark');
+    expect(result.current.connection.client).toBe(connection.client);
+    expect(result.current.registry).toBe(registry);
   });
 });
 
