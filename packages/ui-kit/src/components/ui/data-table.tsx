@@ -18,7 +18,7 @@
 import { useTable } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Columns3, Search } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { cn } from '../../lib/utils.js';
 import { Button } from './button.js';
@@ -88,6 +88,22 @@ export interface DataTableProps<TData extends RowData> {
   getRowId?: (row: TData) => string;
   onRowClick?: (row: TData) => void;
   initialSorting?: SortingState;
+  /**
+   * Nested rows, for a tree. Expanded rows render beneath their parent and
+   * page with the rest. The table draws no toggle: a cell renders its own
+   * from `row.getCanExpand()` and `row.toggleExpanded()`, and indents by
+   * `row.depth`. Pass `getRowId` too, or the expanded rows follow position.
+   *
+   * Search matches top-level rows only: a child whose parent does not match
+   * is not found, expanded or not. Turn search off for a tree whose children
+   * are what people look for.
+   */
+  getSubRows?: (row: TData) => readonly TData[] | undefined;
+  /**
+   * Whether a row can expand. Defaults to having sub-rows; override it for
+   * children that load on demand and are not there until the first expand.
+   */
+  getRowCanExpand?: (row: TData) => boolean;
 
   /* ------------------------------------------------------- size strategy */
   /**
@@ -161,6 +177,8 @@ export function DataTable<TData extends RowData>({
   getRowId,
   onRowClick,
   initialSorting = [],
+  getSubRows,
+  getRowCanExpand,
   pagination = true,
   pageSize = 25,
   virtualize = false,
@@ -171,17 +189,46 @@ export function DataTable<TData extends RowData>({
 }: DataTableProps<TData>) {
   const paginated = pagination && !virtualize;
 
+  const [sorting, setSorting] = useState(initialSorting);
+
   const table: TableInstance<TData> = useTable({
     features: dataTableFeatures,
     data,
     columns,
-    initialState: { sorting: initialSorting, pagination: { pageIndex: 0, pageSize } },
+    initialState: { pagination: { pageIndex: 0, pageSize } },
+    state: { sorting },
+    // A new order puts different records on every page, so start from the top.
+    onSortingChange: (updater) => {
+      setSorting(updater);
+      table.setPageIndex(0);
+    },
     globalFilterFn: 'includesString',
     // The paginated row model is always registered; this bypasses it.
     manualPagination: !paginated,
+    /*
+     * TanStack returns to page 1 whenever `data` changes, and a list that
+     * polls hands over a new array on every refetch, so page 2 could not be
+     * read for longer than one poll. A new search or sort still starts from
+     * page 1, and the layout effect below leaves a page the rows no longer
+     * reach.
+     */
+    autoResetPageIndex: false,
+    // Same reset for expanded rows: loading a row's children changes `data`.
+    autoResetExpanded: false,
     enableRowSelection,
     getRowId,
+    getSubRows,
+    getRowCanExpand: getRowCanExpand ? (row) => getRowCanExpand(row.original) : undefined,
   });
+
+  const { pageIndex } = table.state.pagination;
+  const pageCount = table.getPageCount();
+  // Before paint, or the empty state flashes for a frame on the way back.
+  useLayoutEffect(() => {
+    if (paginated && pageIndex > 0 && pageIndex >= pageCount) {
+      table.setPageIndex(Math.max(0, pageCount - 1));
+    }
+  }, [table, paginated, pageIndex, pageCount]);
 
   const visibleRows = table.getRowModel().rows;
   const leafColumns = table.getVisibleLeafColumns();
@@ -233,7 +280,7 @@ export function DataTable<TData extends RowData>({
        * row, so "row 340 of 4000" is announced correctly even though only
        * fifteen `<tr>`s exist.
        */
-      aria-rowcount={table.getFilteredRowModel().rows.length}
+      aria-rowcount={table.getPrePaginatedRowModel().rows.length}
     >
       {caption ? <caption className="sr-only">{caption}</caption> : null}
       <TableHeader>
@@ -345,7 +392,10 @@ export function DataTable<TData extends RowData>({
             <Input
               size="sm"
               value={(table.state.globalFilter as string | undefined) ?? ''}
-              onChange={(event) => table.setGlobalFilter(event.target.value)}
+              onChange={(event) => {
+                table.setGlobalFilter(event.target.value);
+                table.setPageIndex(0);
+              }}
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
               startAdornment={<Search />}

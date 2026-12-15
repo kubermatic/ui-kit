@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -184,6 +184,40 @@ describe('DataTable', () => {
       setup({ pagination: false });
       expect(screen.queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument();
       expect(screen.getAllByRole('row')).toHaveLength(4);
+    });
+
+    it('steps back when the page it was on no longer exists', async () => {
+      const { rerender } = render(<DataTable data={DATA} columns={COLUMNS} pageSize={2} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+
+      rerender(<DataTable data={DATA.slice(0, 2)} columns={COLUMNS} pageSize={2} />);
+
+      expect(await screen.findByText('Page 1 of 1')).toBeInTheDocument();
+      expect(screen.getByText('db-credentials')).toBeInTheDocument();
+    });
+
+    /*
+     * A new order puts different records on every page, so staying on page 2
+     * shows an arbitrary slice rather than the next one.
+     */
+    it('goes back to the first page when the sort changes', async () => {
+      setup({ pageSize: 2 });
+      await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+
+      await userEvent.click(
+        within(screen.getByRole('columnheader', { name: 'Name' })).getByRole('button'),
+      );
+
+      expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
+    });
+
+    it('goes back to the first page on a new search', async () => {
+      setup({ pageSize: 2 });
+      await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+
+      await userEvent.type(screen.getByRole('textbox', { name: 'Search…' }), 'i');
+
+      expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
     });
   });
 
@@ -471,7 +505,12 @@ describe('DataTable behaviour pinned across TanStack upgrades', () => {
     });
   });
 
-  it('returns to the first page when data changes', async () => {
+  /*
+   * TanStack resets to page 1 on any change to `data`, a render later. A list
+   * that polls hands over a new array on every refetch, so the component turns
+   * that reset off; this waits out the tick it would land on.
+   */
+  it('stays on the page when data changes', async () => {
     const { rerender } = renderWorkloads({ pageSize: 2 });
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
@@ -485,9 +524,10 @@ describe('DataTable behaviour pinned across TanStack upgrades', () => {
       />,
     );
 
-    // The reset lands a tick after the render, hence `findBy`.
-    expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument();
-    expect(rowOrder()).toEqual(['web', 'api']);
+    await act(() => Promise.resolve());
+
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
+    expect(rowOrder()).toEqual(['worker', 'cron']);
   });
 
   it('keeps a selection on its record when getRowId is given and the data reorders', async () => {
