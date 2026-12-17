@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { KeyRound, MoreHorizontal, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, KeyRound, MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from './button';
@@ -118,7 +118,7 @@ const COLUMNS: ColumnDef<ExternalSecret, unknown>[] = [
 
 const meta = {
   title: 'Data/DataTable',
-  component: DataTable,
+  component: DataTable<ExternalSecret>,
   parameters: {
     layout: 'fullscreen',
     docs: {
@@ -236,6 +236,79 @@ export const Navigable: Story = {
   ),
 };
 
+interface Workspace {
+  name: string;
+  children?: Workspace[];
+}
+
+const WORKSPACES: Workspace[] = [
+  {
+    name: 'platform',
+    children: [{ name: 'platform-dev' }, { name: 'platform-prod', children: [{ name: 'eu-1' }] }],
+  },
+  { name: 'billing' },
+];
+
+/**
+ * Nested rows with `getSubRows`. The table draws no toggle: the cell renders
+ * its own from `row.getCanExpand()` and indents by `row.depth`, so a tree that
+ * loads children on demand can show a spinner or a retry in the same spot.
+ */
+export const Tree: Story = {
+  render: () => (
+    <div className="p-6">
+      <DataTable<Workspace>
+        data={WORKSPACES}
+        caption="Workspaces"
+        enableSearch={false}
+        getRowId={(row) => row.name}
+        getSubRows={(row) => row.children}
+        columns={[
+          {
+            accessorKey: 'name',
+            header: 'Name',
+            cell: ({ row }) => (
+              <div
+                className="flex items-center gap-1"
+                style={{ paddingLeft: `${row.depth * 1.5}rem` }}
+              >
+                {row.getCanExpand() ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-expanded={row.getIsExpanded()}
+                    aria-label={`${row.getIsExpanded() ? 'Collapse' : 'Expand'} ${row.original.name}`}
+                    onClick={() => row.toggleExpanded()}
+                  >
+                    {row.getIsExpanded() ? <ChevronDown /> : <ChevronRight />}
+                  </Button>
+                ) : (
+                  <span className="size-9" />
+                )}
+                {row.original.name}
+              </div>
+            ),
+          },
+        ]}
+      />
+    </div>
+  ),
+};
+
+/**
+ * Below `lg` each row becomes a card: the header row hides and every cell
+ * carries its column's name. Narrow the viewport to see it.
+ */
+export const Stacked: Story = {
+  args: { stackBelow: 'lg' },
+  globals: { viewport: { value: 'mobile2' } },
+  render: (args) => (
+    <div className="p-4">
+      <DataTable {...args} />
+    </div>
+  ),
+};
+
 export const Loading: Story = {
   args: { loading: true },
   render: (args) => (
@@ -288,4 +361,16 @@ export const FullyLoadedDark: Story = {
   globals: { theme: 'dark' },
   tags: ['!autodocs'],
   render: FullyLoaded.render,
+};
+
+export const TreeDark: Story = {
+  globals: { theme: 'dark' },
+  tags: ['!autodocs'],
+  render: Tree.render,
+};
+
+export const StackedDark: Story = {
+  ...Stacked,
+  globals: { ...Stacked.globals, theme: 'dark' },
+  tags: ['!autodocs'],
 };
