@@ -1,5 +1,33 @@
 # @kubermatic/ui-kit
 
+## 0.8.0
+
+### Minor Changes
+
+- [#138](https://github.com/kubermatic/ui-kit/pull/138) [`e664581`](https://github.com/kubermatic/ui-kit/commit/e66458197ab15e2017713393ac0b638238c97050) Thanks [@iammerus](https://github.com/iammerus)! - `DataTable` can render a tree. Pass `getSubRows` to nest rows. An expanded row's children render
+  beneath it and are paged with the other rows. `aria-rowcount` now counts the expanded rows too.
+  
+  The table draws no toggle. Render one in a cell with `row.getCanExpand()`, `row.getIsExpanded()` and
+  `row.toggleExpanded()`, and indent the cell by `row.depth`. Pass `getRowCanExpand` when children
+  load on demand and are not in `data` until the first expand. Pass `getRowId` as well, so expanded
+  rows stay expanded when the order changes. Rows also stay expanded when `data` changes, so loading
+  a row's children no longer collapses it.
+  
+  Search only matches top-level rows. A child whose parent does not match is not found, even when it
+  is expanded. Turn search off for a tree whose children are what people look for.
+  
+  If a Storybook `meta` uses `component: DataTable`, type it as `component: DataTable<YourRow>`.
+  Otherwise the spread `args` widen the row type, and `columns` no longer typecheck.
+
+- [#138](https://github.com/kubermatic/ui-kit/pull/138) [`e664581`](https://github.com/kubermatic/ui-kit/commit/e66458197ab15e2017713393ac0b638238c97050) Thanks [@iammerus](https://github.com/iammerus)! - `DataTable` no longer jumps back to page 1 when `data` changes. A list that refetches in the
+  background passes a new array on every poll, so a reader on page 2 was sent to page 1 each time.
+  The page is now kept across refetches. Typing in the search box or changing the
+  sort still goes back to page 1. If rows are removed and the current page no longer exists, the table
+  moves to the last page that does.
+  
+  Nothing to change in your code. If a test expected the old reset after rerendering with new
+  `data`, update it to expect the page to be kept.
+
 ## 0.7.0
 
 ### Minor Changes
