@@ -239,6 +239,7 @@ export {
   type TabsListProps,
   type TabsTabProps,
 } from './components/ui/tabs.js';
+export { Stepper, type StepperProps, type StepperStep } from './components/ui/stepper.js';
 export {
   Breadcrumb,
   BreadcrumbEllipsis,
