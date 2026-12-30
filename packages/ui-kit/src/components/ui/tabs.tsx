@@ -33,10 +33,14 @@ import { cn } from '../../lib/utils.js';
  * Two visual variants, because both products have both: `underline` for
  * page-level sections (the detail pages), `pill` for a segmented switch inside
  * a panel.
+ *
+ * A row that does not fit scrolls sideways, which is every detail page with
+ * more than a few sections on a phone. The page itself stays put, and moving
+ * to a tab with the arrow keys scrolls it into view.
  */
 export const Tabs = BaseTabs.Root;
 
-export const tabsListVariants = cva('flex items-center', {
+export const tabsListVariants = cva('flex max-w-full items-center overflow-x-auto', {
   variants: {
     variant: {
       underline: 'gap-4 border-b border-border',
@@ -66,9 +70,10 @@ export function TabsList({ className, variant, ...props }: TabsListProps) {
 
 export const tabsTabVariants = cva(
   [
-    'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap',
+    'inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap',
     'font-sans text-sm font-medium transition-colors outline-none',
-    'focus-visible:ring-[3px] focus-visible:ring-ring/50',
+    /* Inset, because the list scrolls and would clip a ring drawn outside. */
+    'focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset',
     'disabled:pointer-events-none disabled:opacity-50',
     "[&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
   ],
@@ -78,7 +83,7 @@ export const tabsTabVariants = cva(
         underline: [
           /* `min-h-9` rather than padding alone: WCAG 2.2 SC 2.5.8 wants a
            * 24px target and the axe run measures it with real geometry. */
-          '-mb-px min-h-9 border-b-2 border-transparent px-1 text-muted-foreground',
+          'min-h-9 border-b-2 border-transparent px-1 text-muted-foreground',
           'hover:border-border hover:text-foreground',
           'data-active:border-primary-tone data-active:text-primary-tone',
         ],

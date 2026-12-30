@@ -90,6 +90,26 @@ export const Pill: Story = {
   ),
 };
 
+/** More tabs than fit. The row scrolls, and the page does not. */
+export const Narrow: Story = {
+  render: () => (
+    <div className="w-80">
+      <Tabs defaultValue="nodes" className="flex flex-col gap-4">
+        <TabsList>
+          {['Nodes', 'Addons', 'Applications', 'Events', 'Monitoring', 'Policies'].map((label) => (
+            <TabsTab key={label} value={label.toLowerCase()}>
+              {label}
+            </TabsTab>
+          ))}
+        </TabsList>
+        <TabsPanel value="nodes" className="font-sans text-sm text-muted-foreground">
+          Three machine deployments.
+        </TabsPanel>
+      </Tabs>
+    </div>
+  ),
+};
+
 export const UnderlineDark: Story = {
   globals: { theme: 'dark' },
   tags: ['!autodocs'],
