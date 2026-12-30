@@ -76,6 +76,7 @@ export {
   type ComboboxProps,
   type MultiComboboxProps,
 } from './components/ui/combobox.js';
+export { Autocomplete, type AutocompleteProps } from './components/ui/autocomplete.js';
 export { Checkbox, type CheckboxProps } from './components/ui/checkbox.js';
 export { Switch, type SwitchProps } from './components/ui/switch.js';
 export {
