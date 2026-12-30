@@ -69,7 +69,7 @@ export function Stepper({
 
   return (
     <nav data-slot="stepper" aria-label="Progress" className={className} {...props}>
-      <ol className={cn('flex gap-2', vertical ? 'flex-col' : 'w-full items-start')}>
+      <ol className={cn('flex gap-2', vertical ? 'flex-col' : 'w-full items-start max-sm:gap-1')}>
         {steps.map((step, index) => {
           const current = index === currentIndex;
           const complete = index < currentIndex;
@@ -98,7 +98,13 @@ export function Stepper({
               >
                 {state === 'invalid' ? <X /> : state === 'complete' ? <Check /> : index + 1}
               </span>
-              <span className="flex min-w-0 flex-col text-left">
+              <span
+                className={cn(
+                  'flex min-w-0 flex-col text-left',
+                  // A phone has room for one label. Screen readers still get all of them.
+                  !vertical && !current && 'max-sm:sr-only',
+                )}
+              >
                 <span
                   className={cn(
                     'font-sans text-sm',
@@ -119,16 +125,24 @@ export function Stepper({
               </span>
             </>
           );
-          const layout = 'flex min-h-9 items-center gap-2 rounded-md p-1';
+          // `relative` keeps the hidden texts inside, where they cannot widen the page.
+          const layout = cn(
+            'relative flex min-h-9 items-center gap-2 rounded-md p-1',
+            !vertical && 'max-sm:p-0',
+          );
 
           return (
             <li
               key={step.value}
               data-state={state}
-              className={cn('flex items-center gap-2', !vertical && index > 0 && 'flex-1')}
+              className={cn(
+                'flex items-center gap-2',
+                !vertical && 'max-sm:gap-1',
+                !vertical && index > 0 && 'flex-1',
+              )}
             >
               {!vertical && index > 0 ? (
-                <span aria-hidden="true" className="h-px min-w-4 flex-1 bg-border" />
+                <span aria-hidden="true" className="h-px min-w-1 flex-1 bg-border sm:min-w-4" />
               ) : null}
               {onValueChange ? (
                 <button
