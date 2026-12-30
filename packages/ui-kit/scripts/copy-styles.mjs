@@ -59,4 +59,7 @@ writeFileSync(resolve(dist, 'theme.css'), theme.trimEnd() + '\n' + SOURCE_DIRECT
 const preflight = readFileSync(resolve(pkgRoot, 'src/styles/preflight.css'), 'utf8');
 writeFileSync(resolve(dist, 'preflight.css'), preflight);
 
-console.log('styles -> dist/theme.css (with @source), dist/preflight.css');
+const graph = readFileSync(resolve(pkgRoot, 'src/styles/graph.css'), 'utf8');
+writeFileSync(resolve(dist, 'graph.css'), graph);
+
+console.log('styles -> dist/theme.css (with @source), dist/preflight.css, dist/graph.css');

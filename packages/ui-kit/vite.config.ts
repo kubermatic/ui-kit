@@ -56,6 +56,8 @@ export default defineConfig({
         // `preserveModules`, a module no other module imports is not reached
         // from the root entry and would simply not appear in dist/.
         resolve(import.meta.dirname, 'src/icons.ts'),
+        // Not exported from the root entry: its libraries are optional peers.
+        resolve(import.meta.dirname, 'src/graph.ts'),
       ],
       formats: ['es'],
     },
