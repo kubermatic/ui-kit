@@ -179,6 +179,90 @@ describe('SidebarNav disclosure', () => {
     expect(screen.getByRole('link', { name: 'Postgres' })).toBeInTheDocument();
   });
 
+  describe('without a destination of its own', () => {
+    const sections = (active = false): NavSection[] => [
+      {
+        items: [
+          {
+            label: 'Access',
+            id: 'access',
+            collapsible: true,
+            items: [
+              { label: 'Members', href: '/members', isActive: active },
+              { label: 'Groups', href: '/groups', disabled: true },
+            ],
+          },
+        ],
+      },
+    ];
+    const nav = (props: { active?: boolean; collapsed?: boolean } = {}) => (
+      <SidebarProvider collapsed={props.collapsed ?? false}>
+        <Sidebar>
+          <SidebarNav sections={sections(props.active)} />
+        </Sidebar>
+      </SidebarProvider>
+    );
+
+    it('opens and closes with the whole row', async () => {
+      render(nav());
+      const row = screen.getByRole('button', { name: 'Access' });
+      expect(row).toHaveAttribute('id', 'access');
+      expect(row).toHaveAttribute('aria-expanded', 'false');
+
+      await userEvent.click(row);
+      expect(row).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('link', { name: 'Members' })).toBeInTheDocument();
+
+      await userEvent.click(row);
+      expect(screen.queryByRole('link', { name: 'Members' })).not.toBeInTheDocument();
+    });
+
+    it('opens when a nested item becomes active', () => {
+      const { rerender } = render(nav());
+      expect(screen.queryByRole('link', { name: 'Members' })).not.toBeInTheDocument();
+      rerender(nav({ active: true }));
+      expect(screen.getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');
+    });
+
+    /* Otherwise nothing on the rail leads to the nested pages. */
+    it('shows the nested items as a menu on the collapsed rail', async () => {
+      render(nav({ active: true, collapsed: true }));
+      await userEvent.click(screen.getByRole('button', { name: 'Access' }));
+
+      const members = await screen.findByRole('menuitem', { name: 'Members' });
+      expect(members).toHaveAttribute('href', '/members');
+      expect(members).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('menuitem', { name: 'Groups' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    });
+  });
+
+  it('starts open with defaultOpen', () => {
+    render(
+      <SidebarProvider>
+        <Sidebar>
+          <SidebarNav
+            sections={[
+              {
+                items: [
+                  {
+                    label: 'Resources',
+                    collapsible: true,
+                    defaultOpen: true,
+                    items: [{ label: 'Clusters', href: '/clusters' }],
+                  },
+                ],
+              },
+            ]}
+          />
+        </Sidebar>
+      </SidebarProvider>,
+    );
+    expect(screen.getByRole('link', { name: 'Clusters' })).toBeInTheDocument();
+  });
+
   it('explains a disabled item in its tooltip label', () => {
     render(
       <SidebarProvider>

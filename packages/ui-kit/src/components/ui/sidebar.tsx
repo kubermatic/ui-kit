@@ -18,6 +18,7 @@
 import { Collapsible } from '@base-ui/react/collapsible';
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import {
+  Fragment,
   cloneElement,
   createContext,
   useCallback,
@@ -34,6 +35,15 @@ import { useMediaQuery } from '../../hooks/use-media-query.js';
 import { cn } from '../../lib/utils.js';
 import { Drawer, DrawerContent, DrawerTitle } from './drawer.js';
 import { Logo } from './brand.js';
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuLinkItem,
+  MenuTrigger,
+} from './menu.js';
 import { Spinner } from './spinner.js';
 import { Tooltip } from './tooltip.js';
 
@@ -615,6 +625,8 @@ export function SidebarTrigger({
 
 export interface NavItem {
   label: string;
+  /** The `id` of a group's row. Links set theirs on the `render` element. */
+  id?: string;
   icon?: ReactNode;
   /** Plain destination. Ignored when `render` is set. */
   href?: string;
@@ -630,9 +642,11 @@ export interface NavItem {
   items?: readonly NavItem[];
   /**
    * Renders nested items behind a disclosure rather than always expanded.
-   * Starts open when the item or any of its children is active.
+   * Opens when the item or any of its children is or becomes active.
    */
   collapsible?: boolean;
+  /** Starts a `collapsible` item open, also when nothing in it is active. */
+  defaultOpen?: boolean;
 }
 
 export interface NavSection {
@@ -719,8 +733,27 @@ function containsActive(item: NavItem): boolean {
   return Boolean(item.isActive) || (item.items?.some(containsActive) ?? false);
 }
 
+function hasDestination(item: NavItem): boolean {
+  return Boolean(item.render ?? item.href);
+}
+
+/** On the row that stands for the active item while that one is not visible. */
+const activeInsideClasses =
+  'bg-primary font-medium text-primary-foreground hover:bg-primary hover:text-primary-foreground';
+
 function NavEntry({ item }: { item: NavItem }) {
-  const button = (
+  if (item.items?.length) {
+    return <NavParent item={item} items={item.items} />;
+  }
+  return (
+    <SidebarMenuItem>
+      <NavButton item={item} />
+    </SidebarMenuItem>
+  );
+}
+
+function NavButton({ item }: { item: NavItem }) {
+  return (
     <SidebarMenuButton
       isActive={item.isActive}
       disabled={item.disabled}
@@ -732,50 +765,143 @@ function NavEntry({ item }: { item: NavItem }) {
       {item.label}
     </SidebarMenuButton>
   );
+}
 
-  if (!item.items?.length) {
-    return <SidebarMenuItem>{button}</SidebarMenuItem>;
+/**
+ * An item with nested ones.
+ *
+ * Without a destination of its own, the whole row is the disclosure: a row that
+ * looks clickable and does nothing, next to a small button that does, is a trap.
+ * On the collapsed rail it opens the nested items as a menu, as nothing else
+ * would lead to them there.
+ */
+function NavParent({ item, items }: { item: NavItem; items: readonly NavItem[] }) {
+  const { collapsed, isMobile } = useSidebar();
+  const active = containsActive(item);
+  const [open, setOpen] = useState(active || Boolean(item.defaultOpen));
+  // Opens when the user arrives at a nested page by another way than this menu.
+  const [wasActive, setWasActive] = useState(active);
+  if (active !== wasActive) {
+    setWasActive(active);
+    if (active) setOpen(true);
   }
 
-  if (!item.collapsible) {
+  if (collapsed && !isMobile && !hasDestination(item)) {
     return (
       <SidebarMenuItem>
-        {button}
-        <SidebarMenuSub>
-          {item.items.map((child) => (
-            <NavEntry key={child.label} item={child} />
-          ))}
-        </SidebarMenuSub>
+        <Menu>
+          <MenuTrigger
+            render={
+              <SidebarMenuButton
+                id={item.id}
+                icon={item.icon}
+                disabled={item.disabled}
+                tooltip={item.label}
+                className={active ? activeInsideClasses : undefined}
+              >
+                {item.label}
+              </SidebarMenuButton>
+            }
+          />
+          <MenuContent side="right" align="start">
+            <MenuGroup>
+              <MenuGroupLabel>{item.label}</MenuGroupLabel>
+              <NavMenuItems items={items} />
+            </MenuGroup>
+          </MenuContent>
+        </Menu>
       </SidebarMenuItem>
     );
   }
 
+  const nested = (
+    <SidebarMenuSub>
+      {items.map((child) => (
+        <NavEntry key={child.label} item={child} />
+      ))}
+    </SidebarMenuSub>
+  );
+
+  if (!item.collapsible) {
+    return (
+      <SidebarMenuItem>
+        <NavButton item={item} />
+        {nested}
+      </SidebarMenuItem>
+    );
+  }
+
+  const chevron = (
+    <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
+  );
   return (
     <SidebarMenuItem>
-      <Collapsible.Root defaultOpen={containsActive(item)}>
-        <div className="flex items-center gap-0.5">
-          {button}
+      <Collapsible.Root open={open} onOpenChange={setOpen}>
+        {hasDestination(item) ? (
+          <div className="flex items-center gap-0.5">
+            <NavButton item={item} />
+            <Collapsible.Trigger
+              aria-label={`Toggle ${item.label}`}
+              className={cn(
+                'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md',
+                'text-muted-foreground transition-colors outline-none',
+                'hover:bg-secondary hover:text-secondary-foreground',
+                'focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                'group-data-[state=collapsed]/sidebar:hidden',
+              )}
+            >
+              {chevron}
+            </Collapsible.Trigger>
+          </div>
+        ) : (
           <Collapsible.Trigger
-            aria-label={`Toggle ${item.label}`}
-            className={cn(
-              'flex size-7 shrink-0 items-center justify-center rounded-md',
-              'text-muted-foreground transition-colors outline-none',
-              'hover:bg-secondary hover:text-secondary-foreground',
-              'focus-visible:ring-[3px] focus-visible:ring-ring/50',
-              'group-data-[state=collapsed]/sidebar:hidden',
-            )}
-          >
-            <ChevronDown className="size-4 transition-transform data-panel-open:rotate-180" />
-          </Collapsible.Trigger>
-        </div>
-        <Collapsible.Panel className="overflow-hidden">
-          <SidebarMenuSub>
-            {item.items.map((child) => (
-              <NavEntry key={child.label} item={child} />
-            ))}
-          </SidebarMenuSub>
-        </Collapsible.Panel>
+            render={
+              <SidebarMenuButton
+                id={item.id}
+                icon={item.icon}
+                disabled={item.disabled}
+                className={active && !open ? activeInsideClasses : undefined}
+                badge={
+                  <span
+                    className={cn(
+                      'flex items-center gap-1',
+                      active && !open && 'text-primary-foreground',
+                    )}
+                  >
+                    {item.badge}
+                    {chevron}
+                  </span>
+                }
+              >
+                {item.label}
+              </SidebarMenuButton>
+            }
+          />
+        )}
+        <Collapsible.Panel className="overflow-hidden">{nested}</Collapsible.Panel>
       </Collapsible.Root>
     </SidebarMenuItem>
   );
+}
+
+/** Nested items of any depth, as one list. */
+function NavMenuItems({ items }: { items: readonly NavItem[] }) {
+  return items.map((item) => (
+    <Fragment key={item.label}>
+      {item.disabled ? (
+        <MenuItem disabled>{item.label}</MenuItem>
+      ) : hasDestination(item) ? (
+        <MenuLinkItem
+          closeOnClick
+          href={item.render ? undefined : item.href}
+          render={item.render}
+          aria-current={item.isActive ? 'page' : undefined}
+          className={item.isActive ? 'font-medium text-primary-tone' : undefined}
+        >
+          {item.label}
+        </MenuLinkItem>
+      ) : null}
+      {item.items ? <NavMenuItems items={item.items} /> : null}
+    </Fragment>
+  ));
 }
