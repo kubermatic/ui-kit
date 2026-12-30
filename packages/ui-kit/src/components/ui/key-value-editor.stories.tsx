@@ -87,3 +87,26 @@ export const ReadOnly: Story = {
     </div>
   ),
 };
+
+/** `errors` lines up with `value` by index. Your schema decides what is wrong. */
+export const WithErrors: Story = {
+  args: {
+    value: [
+      { key: 'app', value: 'billing' },
+      { key: 'app', value: 'backend' },
+    ],
+    errors: [undefined, { key: 'This key is already used.' }],
+  },
+  render: (args) => (
+    <div className="w-[32rem]">
+      <KeyValueEditor {...args} />
+    </div>
+  ),
+};
+
+export const WithErrorsDark: Story = {
+  globals: { theme: 'dark' },
+  tags: ['!autodocs'],
+  args: WithErrors.args,
+  render: WithErrors.render,
+};
