@@ -174,9 +174,15 @@ export function Combobox({
    */
   const [inputValue, setInputValue] = useState(selectedLabel);
   const [lastValue, setLastValue] = useState(value);
+  const [lastLabel, setLastLabel] = useState(selectedLabel);
   if (value !== lastValue) {
     setLastValue(value);
+    setLastLabel(selectedLabel);
     setInputValue(selectedLabel);
+  } else if (selectedLabel !== lastLabel) {
+    // The options arrived after the value. Fill in the label, unless the user is typing.
+    setLastLabel(selectedLabel);
+    if (inputValue === lastLabel) setInputValue(selectedLabel);
   }
 
   return (

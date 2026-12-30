@@ -359,3 +359,23 @@ describe('Combobox loading', () => {
     expect(await screen.findByText('Loading…')).toBeInTheDocument();
   });
 });
+
+describe('Combobox whose options arrive after its value', () => {
+  const props = { 'aria-label': 'Cluster', value: 'a1', onValueChange: () => {} };
+
+  it('shows the label once the options are there', () => {
+    const { rerender } = render(<Combobox {...props} options={[]} loading />);
+    const input = screen.getByRole('combobox', { name: 'Cluster' });
+    expect(input).toHaveValue('');
+    rerender(<Combobox {...props} options={[{ value: 'a1', label: 'Production' }]} />);
+    expect(input).toHaveValue('Production');
+  });
+
+  it('keeps what the user has typed in the meantime', async () => {
+    const { rerender } = render(<Combobox {...props} options={[]} loading />);
+    const input = screen.getByRole('combobox', { name: 'Cluster' });
+    await userEvent.type(input, 'sta');
+    rerender(<Combobox {...props} options={[{ value: 'a1', label: 'Production' }]} />);
+    expect(input).toHaveValue('sta');
+  });
+});
