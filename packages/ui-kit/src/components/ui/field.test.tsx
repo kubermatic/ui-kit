@@ -72,6 +72,22 @@ describe('Field', () => {
     expect(screen.queryByText('Required.')).not.toBeInTheDocument();
   });
 
+  it('marks the control as invalid while there is an error', () => {
+    const { rerender } = render(
+      <Field label="Name" error="Required">
+        <Input />
+      </Field>,
+    );
+    expect(screen.getByLabelText('Name')).toBeInvalid();
+
+    rerender(
+      <Field label="Name" error={undefined}>
+        <Input />
+      </Field>,
+    );
+    expect(screen.getByLabelText('Name')).toBeValid();
+  });
+
   it('marks a required label without announcing the asterisk', () => {
     render(
       <Field label="Name" required>
