@@ -571,4 +571,24 @@ describe('DataTable behaviour pinned across TanStack upgrades', () => {
     expect(screen.getByRole('columnheader', { name: 'Name' })).toHaveStyle({ width: '120px' });
     expect(screen.getByRole('columnheader', { name: 'Label' }).style.width).toBe('');
   });
+
+  it('keeps the controls in a cell when the columns are created again', () => {
+    // Columns written inside a component are new functions on every render, for example on a refetch.
+    const table = () => (
+      <DataTable
+        data={DATA.slice(0, 1)}
+        columns={[
+          { accessorKey: 'name', header: 'Name' },
+          { id: 'actions', header: () => 'Actions', cell: () => <button>Edit</button> },
+        ]}
+      />
+    );
+    const { rerender } = render(table());
+    const button = screen.getByRole('button', { name: 'Edit' });
+    button.focus();
+    rerender(table());
+
+    expect(screen.getByRole('button', { name: 'Edit' })).toBe(button);
+    expect(button).toHaveFocus();
+  });
 });
