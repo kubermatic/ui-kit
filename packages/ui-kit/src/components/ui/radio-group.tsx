@@ -17,7 +17,7 @@
 
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup as BaseRadioGroup } from '@base-ui/react/radio-group';
-import type { ComponentProps, ReactNode } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 
 import { cn } from '../../lib/utils.js';
 
@@ -54,6 +54,7 @@ export interface RadioProps extends Omit<ComponentProps<typeof Radio.Root>, 'cla
  * target-size minimum, which the axe run checks with real layout geometry.
  */
 export function RadioGroupItem({ className, children, ...props }: RadioProps) {
+  const labelId = useId();
   const control = (
     <Radio.Root
       data-slot="radio-group-item"
@@ -65,6 +66,8 @@ export function RadioGroupItem({ className, children, ...props }: RadioProps) {
         'data-disabled:cursor-not-allowed data-disabled:opacity-50',
         className,
       )}
+      /* Inside a `Field`, Base UI names every radio after the field unless told otherwise. */
+      {...(children && !props['aria-label'] ? { 'aria-labelledby': labelId } : null)}
       {...props}
     >
       <Radio.Indicator className="size-1.5 rounded-full bg-primary-foreground data-unchecked:hidden" />
@@ -76,7 +79,7 @@ export function RadioGroupItem({ className, children, ...props }: RadioProps) {
   return (
     <label className="flex min-h-6 cursor-pointer items-center gap-2 font-sans text-sm has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50">
       {control}
-      {children}
+      <span id={labelId}>{children}</span>
     </label>
   );
 }
