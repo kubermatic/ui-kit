@@ -16,7 +16,7 @@
 'use client';
 
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
-import { Check, ChevronDown, X } from 'lucide-react';
+import { Check, ChevronDown, Loader2, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { cn } from '../../lib/utils.js';
@@ -32,6 +32,34 @@ export interface ComboboxItem {
    * decoration in `renderItem` instead, which only affects the list.
    */
   label: string;
+  /**
+   * Heading to list the option under. Groups appear in the order their first
+   * option does; options without one come first, under no heading.
+   */
+  group?: string;
+}
+
+interface ComboboxItemGroup {
+  value: string | null;
+  items: ComboboxItem[];
+}
+
+/** Base UI wants either all groups or none, so a list without any stays flat. */
+function groupItems(items: ComboboxItem[]): ComboboxItem[] | ComboboxItemGroup[] {
+  if (!items.some((item) => item.group)) return items;
+
+  const ungrouped: ComboboxItemGroup = { value: null, items: [] };
+  const groups = new Map<string, ComboboxItemGroup>();
+  for (const item of items) {
+    if (!item.group) {
+      ungrouped.items.push(item);
+      continue;
+    }
+    const group = groups.get(item.group) ?? { value: item.group, items: [] };
+    group.items.push(item);
+    groups.set(item.group, group);
+  }
+  return ungrouped.items.length > 0 ? [ungrouped, ...groups.values()] : [...groups.values()];
 }
 
 const toItem = (option: ComboboxOption): ComboboxItem =>
@@ -45,6 +73,12 @@ export interface ComboboxProps {
   placeholder?: string;
   /** Shown in the popup when the query matches nothing. */
   emptyMessage?: ReactNode;
+  /**
+   * Options are being fetched. Shows a spinner, and `loadingMessage` in the
+   * list instead of `emptyMessage`: "No matches." would be a wrong answer.
+   */
+  loading?: boolean;
+  loadingMessage?: ReactNode;
   /** Leading adornment inside the input — the cluster picker's server icon. */
   startAdornment?: ReactNode;
   /**
@@ -99,6 +133,8 @@ export function Combobox({
   onValueChange,
   placeholder,
   emptyMessage = 'No matches.',
+  loading = false,
+  loadingMessage = 'Loading…',
   startAdornment,
   renderItem,
   clearable = false,
@@ -111,6 +147,7 @@ export function Combobox({
   'aria-labelledby': ariaLabelledby,
 }: ComboboxProps) {
   const items = useMemo(() => options.map(toItem), [options]);
+  const listItems = useMemo(() => groupItems(items), [items]);
   const selected = useMemo(
     () => items.find((item) => item.value === value) ?? null,
     [items, value],
@@ -144,7 +181,7 @@ export function Combobox({
 
   return (
     <BaseCombobox.Root
-      items={items}
+      items={listItems}
       value={selected}
       onValueChange={(next) => onValueChange(next ? next.value : null)}
       inputValue={inputValue}
@@ -199,11 +236,19 @@ export function Combobox({
           aria-label="Open list"
           className="absolute right-1 flex size-7 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          <ChevronDown className="size-4" />
+          {loading ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <ChevronDown className="size-4" />
+          )}
         </BaseCombobox.Trigger>
       </BaseCombobox.InputGroup>
 
-      <ComboboxList emptyMessage={emptyMessage} renderItem={renderItem} />
+      <ComboboxList
+        emptyMessage={loading ? loadingMessage : emptyMessage}
+        grouped={listItems !== items}
+        renderItem={renderItem}
+      />
     </BaseCombobox.Root>
   );
 }
@@ -215,11 +260,33 @@ export function Combobox({
  */
 function ComboboxList({
   emptyMessage,
+  grouped,
   renderItem,
 }: {
   emptyMessage: ReactNode;
+  grouped: boolean;
   renderItem?: (item: ComboboxItem) => ReactNode;
 }) {
+  const renderOption = (item: ComboboxItem) => (
+    <BaseCombobox.Item
+      key={item.value}
+      value={item}
+      className={cn(
+        'relative flex w-full cursor-pointer items-center gap-2 rounded-sm py-1.5 pr-8 pl-2',
+        'font-sans text-sm outline-none select-none',
+        'data-highlighted:bg-secondary data-highlighted:text-secondary-foreground',
+        'data-disabled:pointer-events-none data-disabled:opacity-50',
+      )}
+    >
+      <span className="flex flex-1 items-center gap-2 truncate">
+        {renderItem ? renderItem(item) : item.label}
+      </span>
+      <BaseCombobox.ItemIndicator className="absolute right-2 flex items-center">
+        <Check className="size-4" />
+      </BaseCombobox.ItemIndicator>
+    </BaseCombobox.Item>
+  );
+
   return (
     <BaseCombobox.Portal>
       <BaseCombobox.Positioner sideOffset={4} className="z-50 outline-none">
@@ -237,25 +304,18 @@ function ComboboxList({
             {emptyMessage}
           </BaseCombobox.Empty>
           <BaseCombobox.List>
-            {(item: ComboboxItem) => (
-              <BaseCombobox.Item
-                key={item.value}
-                value={item}
-                className={cn(
-                  'relative flex w-full cursor-pointer items-center gap-2 rounded-sm py-1.5 pr-8 pl-2',
-                  'font-sans text-sm outline-none select-none',
-                  'data-highlighted:bg-secondary data-highlighted:text-secondary-foreground',
-                  'data-disabled:pointer-events-none data-disabled:opacity-50',
-                )}
-              >
-                <span className="flex flex-1 items-center gap-2 truncate">
-                  {renderItem ? renderItem(item) : item.label}
-                </span>
-                <BaseCombobox.ItemIndicator className="absolute right-2 flex items-center">
-                  <Check className="size-4" />
-                </BaseCombobox.ItemIndicator>
-              </BaseCombobox.Item>
-            )}
+            {grouped
+              ? (group: ComboboxItemGroup) => (
+                  <BaseCombobox.Group key={group.value ?? ''} items={group.items}>
+                    {group.value ? (
+                      <BaseCombobox.GroupLabel className="px-2 py-1.5 font-sans text-xs font-medium text-muted-foreground">
+                        {group.value}
+                      </BaseCombobox.GroupLabel>
+                    ) : null}
+                    <BaseCombobox.Collection>{renderOption}</BaseCombobox.Collection>
+                  </BaseCombobox.Group>
+                )
+              : renderOption}
           </BaseCombobox.List>
         </BaseCombobox.Popup>
       </BaseCombobox.Positioner>
@@ -271,6 +331,9 @@ export interface MultiComboboxProps {
   /** Shown only while nothing is selected; the chips speak for themselves after that. */
   placeholder?: string;
   emptyMessage?: ReactNode;
+  /** See `Combobox`. */
+  loading?: boolean;
+  loadingMessage?: ReactNode;
   renderItem?: (item: ComboboxItem) => ReactNode;
   disabled?: boolean;
   required?: boolean;
@@ -304,6 +367,8 @@ export function MultiCombobox({
   onValueChange,
   placeholder,
   emptyMessage = 'No matches.',
+  loading = false,
+  loadingMessage = 'Loading…',
   renderItem,
   disabled,
   required,
@@ -314,6 +379,7 @@ export function MultiCombobox({
   'aria-labelledby': ariaLabelledby,
 }: MultiComboboxProps) {
   const items = useMemo(() => options.map(toItem), [options]);
+  const listItems = useMemo(() => groupItems(items), [items]);
   const selected = useMemo(
     () => value.map((v) => items.find((item) => item.value === v) ?? { value: v, label: v }),
     [items, value],
@@ -322,7 +388,7 @@ export function MultiCombobox({
   return (
     <BaseCombobox.Root
       multiple
-      items={items}
+      items={listItems}
       value={selected}
       onValueChange={(next: ComboboxItem[]) => onValueChange(next.map((item) => item.value))}
       disabled={disabled}
@@ -370,10 +436,20 @@ export function MultiCombobox({
               'outline-none placeholder:text-muted-foreground',
             )}
           />
+          {loading ? (
+            <Loader2
+              aria-hidden="true"
+              className="size-4 shrink-0 animate-spin text-muted-foreground"
+            />
+          ) : null}
         </BaseCombobox.Chips>
       </BaseCombobox.InputGroup>
 
-      <ComboboxList emptyMessage={emptyMessage} renderItem={renderItem} />
+      <ComboboxList
+        emptyMessage={loading ? loadingMessage : emptyMessage}
+        grouped={listItems !== items}
+        renderItem={renderItem}
+      />
     </BaseCombobox.Root>
   );
 }

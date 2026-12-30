@@ -18,7 +18,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 
-import { Combobox } from './combobox';
+import { Combobox, MultiCombobox } from './combobox';
 import { Field } from './field';
 
 const CLUSTERS = ['prod-eu-1', 'prod-us-1', 'staging'];
@@ -294,5 +294,68 @@ describe('Combobox labelling', () => {
     } finally {
       restore();
     }
+  });
+});
+
+describe('Combobox groups', () => {
+  const GROUPED = [
+    { value: 'any', label: 'Any size' },
+    { value: 't3', label: 't3.small', group: 'General' },
+    { value: 'g5', label: 'g5.large', group: 'GPU' },
+    { value: 'm5', label: 'm5.large', group: 'General' },
+  ];
+
+  it('lists options under their heading, ungrouped ones first', async () => {
+    render(<Combobox options={GROUPED} value={null} onValueChange={vi.fn()} aria-label="Size" />);
+    await userEvent.click(screen.getByRole('combobox'));
+
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Any size',
+      't3.small',
+      'm5.large',
+      'g5.large',
+    ]);
+    const general = screen.getByRole('group', { name: 'General' });
+    expect(general).toContainElement(screen.getByRole('option', { name: 'm5.large' }));
+  });
+
+  it('drops the heading of a group with no match', async () => {
+    render(<Combobox options={GROUPED} value={null} onValueChange={vi.fn()} aria-label="Size" />);
+    await userEvent.type(screen.getByRole('combobox'), 'g5');
+
+    expect(screen.getByText('GPU')).toBeInTheDocument();
+    expect(screen.queryByText('General')).not.toBeInTheDocument();
+  });
+
+  it('still reports a plain value', async () => {
+    const onValueChange = vi.fn();
+    render(
+      <Combobox options={GROUPED} value={null} onValueChange={onValueChange} aria-label="Size" />,
+    );
+    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.click(screen.getByRole('option', { name: 'g5.large' }));
+    expect(onValueChange).toHaveBeenCalledWith('g5');
+  });
+});
+
+describe('Combobox loading', () => {
+  it('does not claim there are no matches while options load', async () => {
+    const { rerender } = render(
+      <Combobox options={[]} value={null} onValueChange={vi.fn()} aria-label="Size" loading />,
+    );
+    await userEvent.click(screen.getByRole('combobox'));
+    expect(await screen.findByText('Loading…')).toBeInTheDocument();
+    expect(screen.queryByText('No matches.')).not.toBeInTheDocument();
+
+    rerender(<Combobox options={[]} value={null} onValueChange={vi.fn()} aria-label="Size" />);
+    expect(await screen.findByText('No matches.')).toBeInTheDocument();
+  });
+
+  it('does the same for the multi-select', async () => {
+    render(
+      <MultiCombobox options={[]} value={[]} onValueChange={vi.fn()} aria-label="Zones" loading />,
+    );
+    await userEvent.click(screen.getByRole('combobox'));
+    expect(await screen.findByText('Loading…')).toBeInTheDocument();
   });
 });
