@@ -133,6 +133,7 @@ export {
   type TimelineItemProps,
   type TimelineProps,
 } from './components/ui/timeline.js';
+export { appendLog, LogViewer, type LogViewerProps } from './components/ui/log-viewer.js';
 export {
   StatusBadge,
   StatusDot,
