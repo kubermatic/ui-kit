@@ -134,6 +134,7 @@ export {
   type TimelineItemProps,
   type TimelineProps,
 } from './components/ui/timeline.js';
+export { Meter, meterIndicatorVariants, type MeterProps } from './components/ui/meter.js';
 export {
   StatusBadge,
   StatusDot,
@@ -147,6 +148,7 @@ export {
 /* --------------------------------------------------------------- feedback */
 
 export { Alert, alertVariants, type AlertProps, type AlertTone } from './components/ui/alert.js';
+export { Progress, type ProgressProps } from './components/ui/progress.js';
 export { EmptyState, type EmptyStateProps } from './components/ui/empty-state.js';
 export { ErrorState, errorMessage, type ErrorStateProps } from './components/ui/error-state.js';
 export {
