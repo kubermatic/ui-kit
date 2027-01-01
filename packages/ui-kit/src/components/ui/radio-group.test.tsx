@@ -17,6 +17,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { Field } from './field';
 import { RadioGroup, RadioGroupItem } from './radio-group';
 
 describe('RadioGroup', () => {
@@ -67,5 +68,21 @@ describe('RadioGroup orientation', () => {
       </RadioGroup>,
     );
     expect(container.querySelector('[data-slot="radio-group"]')).toHaveClass('flex-row');
+  });
+});
+
+describe('RadioGroupItem inside a Field', () => {
+  it('is named by its own label, and the group by the field', () => {
+    render(
+      <Field label="Role">
+        <RadioGroup defaultValue="viewer">
+          <RadioGroupItem value="editor">Editor</RadioGroupItem>
+          <RadioGroupItem value="viewer">Viewer</RadioGroupItem>
+        </RadioGroup>
+      </Field>,
+    );
+    expect(screen.getByRole('radiogroup', { name: 'Role' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Editor' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Viewer' })).toBeChecked();
   });
 });
