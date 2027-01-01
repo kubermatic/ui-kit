@@ -51,6 +51,7 @@ export {
   type FieldProps,
 } from './components/ui/field.js';
 export { Input, inputVariants, type InputProps } from './components/ui/input.js';
+export { NumberInput, type NumberInputProps } from './components/ui/number-input.js';
 export { Textarea, type TextareaProps } from './components/ui/textarea.js';
 export {
   FilterSelect,
