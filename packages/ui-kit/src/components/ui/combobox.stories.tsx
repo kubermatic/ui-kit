@@ -105,3 +105,44 @@ export const WithStatusDark: Story = {
   tags: ['!autodocs'],
   render: WithStatus.render,
 };
+
+const SIZES = [
+  { value: 't3.small', label: 't3.small', group: 'General purpose' },
+  { value: 'm5.large', label: 'm5.large', group: 'General purpose' },
+  { value: 'g5.xlarge', label: 'g5.xlarge', group: 'GPU' },
+];
+
+/** Options with a `group` are listed under that heading. */
+export const Grouped: Story = {
+  render: function GroupedStory() {
+    const [value, setValue] = useState<string | null>(null);
+    return (
+      <div className="w-72">
+        <Combobox
+          options={SIZES}
+          value={value}
+          onValueChange={setValue}
+          placeholder="Instance type"
+          aria-label="Instance type"
+        />
+      </div>
+    );
+  },
+};
+
+/** While options load, the list says so instead of "No matches." */
+export const Loading: Story = {
+  args: { options: [], loading: true, 'aria-label': 'Instance type' },
+  render: (args) => (
+    <div className="w-72">
+      <Combobox {...args} />
+    </div>
+  ),
+};
+
+export const LoadingDark: Story = {
+  globals: { theme: 'dark' },
+  tags: ['!autodocs'],
+  args: Loading.args,
+  render: Loading.render,
+};
