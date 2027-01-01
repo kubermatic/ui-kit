@@ -80,6 +80,8 @@ export function Field({
   return (
     <BaseField.Root
       data-slot="field"
+      // Base UI only knows the results of its own validation.
+      invalid={error ? true : undefined}
       className={cn(
         'group/field',
         orientation === 'vertical'
