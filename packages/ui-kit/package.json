@@ -24,6 +24,11 @@
       "types": "./dist/icons.d.ts",
       "default": "./dist/icons.js"
     },
+    "./graph": {
+      "types": "./dist/graph.d.ts",
+      "default": "./dist/graph.js"
+    },
+    "./graph.css": "./dist/graph.css",
     "./theme.css": "./dist/theme.css",
     "./preflight.css": "./dist/preflight.css",
     "./package.json": "./package.json"
@@ -43,9 +48,19 @@
     "tailwind-merge": "3.7.3"
   },
   "peerDependencies": {
+    "@dagrejs/dagre": "^3.1.5",
+    "@xyflow/react": "^13.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwindcss": "^4.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@dagrejs/dagre": {
+      "optional": true
+    },
+    "@xyflow/react": {
+      "optional": true
+    }
   },
   "repository": {
     "type": "git",
