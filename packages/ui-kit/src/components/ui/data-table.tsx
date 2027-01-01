@@ -39,6 +39,28 @@ import { MenuCheckboxItem, Menu, MenuContent, MenuTrigger } from './menu.js';
 import { Skeleton } from './skeleton.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table.js';
 
+/**
+ * Renders a cell or header without mounting its function as a component.
+ *
+ * `flexRender` alone does that, so columns written inside a component — new
+ * functions on every render — would remount every cell on each update. Buttons
+ * then lose their focus, and a click that spans an update is lost.
+ */
+function Rendered<TContext extends object>({
+  content,
+  context,
+}: {
+  content: Parameters<typeof flexRender<TContext>>[0];
+  context: TContext;
+}): ReactNode {
+  const isPlainFunction =
+    typeof content === 'function' &&
+    !(content.prototype as { isReactComponent?: unknown } | undefined)?.isReactComponent;
+  return isPlainFunction
+    ? (content as (context: TContext) => ReactNode)(context)
+    : flexRender(content, context);
+}
+
 export interface DataTableProps<TData extends RowData> {
   data: readonly TData[];
   /*
@@ -306,10 +328,16 @@ export function DataTable<TData extends RowData>({
                       {header.column.columnDef.header}
                     </DataTableColumnHeader>
                   ) : (
-                    flexRender(header.column.columnDef.header, header.getContext())
+                    <Rendered
+                      content={header.column.columnDef.header}
+                      context={header.getContext()}
+                    />
                   )
                 ) : (
-                  flexRender(header.column.columnDef.header, header.getContext())
+                  <Rendered
+                    content={header.column.columnDef.header}
+                    context={header.getContext()}
+                  />
                 )}
               </TableHead>
             ))}
@@ -362,7 +390,7 @@ export function DataTable<TData extends RowData>({
               >
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    <Rendered content={cell.column.columnDef.cell} context={cell.getContext()} />
                   </TableCell>
                 ))}
               </TableRow>
