@@ -24,6 +24,11 @@
       "types": "./dist/icons.d.ts",
       "default": "./dist/icons.js"
     },
+    "./terminal": {
+      "types": "./dist/terminal.d.ts",
+      "default": "./dist/terminal.js"
+    },
+    "./terminal.css": "./dist/terminal.css",
     "./theme.css": "./dist/theme.css",
     "./preflight.css": "./dist/preflight.css",
     "./package.json": "./package.json"
@@ -43,9 +48,19 @@
     "tailwind-merge": "3.7.3"
   },
   "peerDependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^5.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwindcss": "^4.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@xterm/addon-fit": {
+      "optional": true
+    },
+    "@xterm/xterm": {
+      "optional": true
+    }
   },
   "repository": {
     "type": "git",

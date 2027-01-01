@@ -59,4 +59,7 @@ writeFileSync(resolve(dist, 'theme.css'), theme.trimEnd() + '\n' + SOURCE_DIRECT
 const preflight = readFileSync(resolve(pkgRoot, 'src/styles/preflight.css'), 'utf8');
 writeFileSync(resolve(dist, 'preflight.css'), preflight);
 
-console.log('styles -> dist/theme.css (with @source), dist/preflight.css');
+const terminal = readFileSync(resolve(pkgRoot, 'src/styles/terminal.css'), 'utf8');
+writeFileSync(resolve(dist, 'terminal.css'), terminal);
+
+console.log('styles -> dist/theme.css (with @source), dist/preflight.css, dist/terminal.css');
