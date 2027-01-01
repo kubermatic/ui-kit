@@ -1,5 +1,76 @@
 # @kubermatic/ui-kit
 
+## 0.8.0
+
+### Minor Changes
+
+- [#138](https://github.com/kubermatic/ui-kit/pull/138) [`e664581`](https://github.com/kubermatic/ui-kit/commit/e66458197ab15e2017713393ac0b638238c97050) Thanks [@iammerus](https://github.com/iammerus)! - `DataTable` can render a tree. Pass `getSubRows` to nest rows. An expanded row's children render
+  beneath it and are paged with the other rows. `aria-rowcount` now counts the expanded rows too.
+  
+  The table draws no toggle. Render one in a cell with `row.getCanExpand()`, `row.getIsExpanded()` and
+  `row.toggleExpanded()`, and indent the cell by `row.depth`. Pass `getRowCanExpand` when children
+  load on demand and are not in `data` until the first expand. Pass `getRowId` as well, so expanded
+  rows stay expanded when the order changes. Rows also stay expanded when `data` changes, so loading
+  a row's children no longer collapses it.
+  
+  Search only matches top-level rows. A child whose parent does not match is not found, even when it
+  is expanded. Turn search off for a tree whose children are what people look for.
+  
+  If a Storybook `meta` uses `component: DataTable`, type it as `component: DataTable<YourRow>`.
+  Otherwise the spread `args` widen the row type, and `columns` no longer typecheck.
+
+- [#138](https://github.com/kubermatic/ui-kit/pull/138) [`e664581`](https://github.com/kubermatic/ui-kit/commit/e66458197ab15e2017713393ac0b638238c97050) Thanks [@iammerus](https://github.com/iammerus)! - `DataTable` no longer jumps back to page 1 when `data` changes. A list that refetches in the
+  background passes a new array on every poll, so a reader on page 2 was sent to page 1 each time.
+  The page is now kept across refetches. Typing in the search box or changing the
+  sort still goes back to page 1. If rows are removed and the current page no longer exists, the table
+  moves to the last page that does.
+  
+  Nothing to change in your code. If a test expected the old reset after rerendering with new
+  `data`, update it to expect the page to be kept.
+
+- [#165](https://github.com/kubermatic/ui-kit/pull/165) [`ad7ac33`](https://github.com/kubermatic/ui-kit/commit/ad7ac33dd9e27b699e2def7b7ad370b99c860c2b) Thanks [@scheeles](https://github.com/scheeles)! - `Button` and `MenuItem` take a `disabledReason`. It disables them and shows the reason in a tooltip,
+  for example when the user lacks a permission.
+  
+  ```tsx
+  <Button disabledReason={canEdit ? undefined : 'You need the editor role.'}>Edit</Button>
+  ```
+  
+  A tooltip around a `disabled` button never opens, because such a button takes neither focus nor
+  pointer. If you wrapped it in a `<span>` to work around that, use this prop instead.
+
+- [#153](https://github.com/kubermatic/ui-kit/pull/153) [`610024b`](https://github.com/kubermatic/ui-kit/commit/610024bdf7f7ca9091351cf90533d29c8768aa9d) Thanks [@scheeles](https://github.com/scheeles)! - New `Meter` and `Progress` bars.
+  
+  `Meter` shows how much of a known limit is in use, such as a quota. Pass `valueText` ("12 / 16 vCPU")
+  so the state does not depend on the colour alone. `Progress` shows a task that is running and will
+  finish, such as an upload; `value={null}` makes it indeterminate.
+
+- [#152](https://github.com/kubermatic/ui-kit/pull/152) [`a39cb5e`](https://github.com/kubermatic/ui-kit/commit/a39cb5e3e992168c83dd7f75f23b64e461b9be19) Thanks [@scheeles](https://github.com/scheeles)! - New `NumberInput`: a number field with step buttons, for replica counts, ports and sizes.
+  
+  Use it instead of `<Input type="number">`, which changes its value when the page is scrolled over a
+  focused field. The value is `number | null`. A typed value outside `min`/`max` is clamped on blur;
+  pass `allowOutOfRange` if your schema should report it instead.
+
+- [#154](https://github.com/kubermatic/ui-kit/pull/154) [`372e545`](https://github.com/kubermatic/ui-kit/commit/372e545395f27c7a9c0bdf8a83ad210e0eba2ac6) Thanks [@scheeles](https://github.com/scheeles)! - New `Stepper`: shows where the user is in a multi-step form.
+  
+  It renders the steps only. Your wizard owns the current step and renders the panels. Completed steps
+  can be revisited; later ones are disabled unless you pass `allowSkip`.
+
+- [#164](https://github.com/kubermatic/ui-kit/pull/164) [`6d70d11`](https://github.com/kubermatic/ui-kit/commit/6d70d11ebb24e6f60fdbb78d6f1a82bccbbb9dc9) Thanks [@scheeles](https://github.com/scheeles)! - `TabsList` scrolls sideways when its tabs do not fit, for example on a phone. Until now the tabs ran
+  over the edge of the page.
+  
+  Remove any `overflow-x-auto` wrapper you added for this. The list cuts off what sticks out of it, so
+  two details look different: the focus ring is drawn inside the tab, and the `underline` list is one
+  pixel taller, with the selected line above the border instead of on top of it.
+
+### Patch Changes
+
+- [#162](https://github.com/kubermatic/ui-kit/pull/162) [`bf318dc`](https://github.com/kubermatic/ui-kit/commit/bf318dc03f404474511448b015f4ca7e47e6a1f7) Thanks [@scheeles](https://github.com/scheeles)! - `Field` marks its control as invalid while it shows an `error`, so the control
+  gets a red border and screen readers announce it.
+
+- [#161](https://github.com/kubermatic/ui-kit/pull/161) [`7811852`](https://github.com/kubermatic/ui-kit/commit/7811852b299ca8cb3ef8b303dee3b0cbacd858df) Thanks [@scheeles](https://github.com/scheeles)! - The actions of a `PageHeader` wrap on narrow screens.
+  
+  Before, several buttons stayed in one line and ran off the edge of a phone. Nothing to change in your code.
+
 ## 0.7.0
 
 ### Minor Changes
