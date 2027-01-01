@@ -178,6 +178,7 @@ export {
   type DialogFooterProps,
 } from './components/ui/dialog.js';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/ui/confirm-dialog.js';
+export { FormDialog, type FormDialogProps } from './components/ui/form-dialog.js';
 export {
   Drawer,
   DrawerBody,
