@@ -17,9 +17,10 @@
 
 import { Button as BaseButton } from '@base-ui/react/button';
 import { cva, type VariantProps } from 'class-variance-authority';
-import type { ComponentProps } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 
 import { cn } from '../../lib/utils.js';
+import { ReasonTooltip } from './tooltip.js';
 
 export const buttonVariants = cva(
   [
@@ -65,7 +66,27 @@ export interface ButtonProps
     Omit<ComponentProps<typeof BaseButton>, 'className'>,
     VariantProps<typeof buttonVariants> {
   className?: string;
+  /**
+   * Disables the button and says why, in a tooltip. Pass `undefined` while the
+   * action is available:
+   *
+   *   <Button disabledReason={canEdit ? undefined : 'You need the editor role.'}>
+   *
+   * Leave the prop in place rather than adding it when it is needed. The button
+   * then stays the same element, and keeps the focus, when the answer changes.
+   */
+  disabledReason?: ReactNode;
 }
+
+/* A button with a reason still takes the pointer, so it must not light up. */
+const noHover = {
+  default: 'hover:bg-primary',
+  secondary: 'hover:bg-secondary',
+  destructive: 'hover:bg-destructive',
+  outline: 'hover:bg-background hover:text-foreground',
+  ghost: 'hover:bg-transparent hover:text-inherit',
+  link: 'hover:no-underline',
+} satisfies Record<NonNullable<VariantProps<typeof buttonVariants>['variant']>, string>;
 
 /**
  * Button — shadcn styling over Base UI's button primitive.
@@ -92,13 +113,45 @@ export interface ButtonProps
  *
  * `buttonVariants` has no behaviour to attach and no opinion about the
  * element, which is why it is exported.
+ *
+ * ### A button that is not available
+ *
+ * Prefer `disabledReason` to a bare `disabled` when the reason is not obvious,
+ * such as a missing permission. A native `disabled` button takes neither focus
+ * nor pointer, so a tooltip on it never opens. This one is `aria-disabled`: it
+ * can be reached by keyboard and explains itself, but does nothing, and does
+ * not submit a form either.
+ *
+ * A tooltip does not open on touch, so do not rely on it for something the
+ * user has to know.
  */
-export function Button({ className, variant, size, ...props }: ButtonProps) {
-  return (
+export function Button(allProps: ButtonProps) {
+  const { className, variant, size, disabledReason, ...props } = allProps;
+  const reasonId = useId();
+
+  const button = (
     <BaseButton
       data-slot="button"
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(
+        buttonVariants({ variant, size }),
+        disabledReason && ['opacity-50', noHover[variant ?? 'default']],
+        className,
+      )}
       {...props}
+      {...(disabledReason && {
+        disabled: true,
+        focusableWhenDisabled: true,
+        'aria-describedby': cn(props['aria-describedby'], reasonId),
+      })}
     />
+  );
+
+  if (!('disabledReason' in allProps)) {
+    return button;
+  }
+  return (
+    <ReasonTooltip id={reasonId} reason={disabledReason}>
+      {button}
+    </ReasonTooltip>
   );
 }

@@ -20,9 +20,10 @@ import {
   type MenuTriggerProps as BaseMenuTriggerProps,
 } from '@base-ui/react/menu';
 import { Check, ChevronRight, Circle } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 
 import { cn } from '../../lib/utils.js';
+import { ReasonTooltip } from './tooltip.js';
 
 /**
  * Menu — a list of commands, anchored to a trigger.
@@ -130,15 +131,41 @@ export function MenuContent({
 export interface MenuItemProps extends Omit<ComponentProps<typeof BaseMenu.Item>, 'className'> {
   className?: string;
   variant?: 'default' | 'destructive';
+  /**
+   * Disables the item and says why, in a tooltip. Pass `undefined` while the
+   * action is available, like on `Button`.
+   */
+  disabledReason?: ReactNode;
 }
 
-export function MenuItem({ className, variant = 'default', ...props }: MenuItemProps) {
-  return (
+export function MenuItem(allProps: MenuItemProps) {
+  const { className, variant = 'default', disabledReason, ...props } = allProps;
+  const reasonId = useId();
+
+  const item = (
     <BaseMenu.Item
       data-slot="menu-item"
-      className={cn(itemClasses, variant === 'destructive' && destructiveClasses, className)}
+      className={cn(
+        itemClasses,
+        variant === 'destructive' && destructiveClasses,
+        disabledReason && 'cursor-default data-disabled:pointer-events-auto',
+        className,
+      )}
       {...props}
+      {...(disabledReason && {
+        disabled: true,
+        'aria-describedby': cn(props['aria-describedby'], reasonId),
+      })}
     />
+  );
+
+  if (!('disabledReason' in allProps)) {
+    return item;
+  }
+  return (
+    <ReasonTooltip id={reasonId} reason={disabledReason} side="left">
+      {item}
+    </ReasonTooltip>
   );
 }
 

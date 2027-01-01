@@ -134,6 +134,26 @@ export const Sizes: Story = {
   ),
 };
 
+/** Hover or focus one to see why it is not available. */
+export const DisabledWithReason: Story = {
+  parameters: { controls: { disable: true } },
+  render: () => (
+    <div className="flex flex-wrap items-center gap-3">
+      {VARIANTS.map((variant) => (
+        <Button key={variant} variant={variant} disabledReason="You need the editor role.">
+          {variant}
+        </Button>
+      ))}
+    </div>
+  ),
+};
+
+export const DisabledWithReasonDark: Story = {
+  globals: { theme: 'dark' },
+  tags: ['!autodocs'],
+  render: DisabledWithReason.render,
+};
+
 export const WithIcon: Story = {
   args: {
     children: (

@@ -16,7 +16,7 @@
 'use client';
 
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 
 import { cn } from '../../lib/utils.js';
 
@@ -72,6 +72,32 @@ export function TooltipContent({
         </BaseTooltip.Popup>
       </BaseTooltip.Positioner>
     </BaseTooltip.Portal>
+  );
+}
+
+interface ReasonTooltipProps {
+  /** Goes into the `aria-describedby` of the child while there is a reason. */
+  id: string;
+  /** Nothing opens without one. */
+  reason: ReactNode;
+  children: ReactElement;
+  side?: 'top' | 'right' | 'bottom' | 'left';
+}
+
+/**
+ * The tooltip behind `disabledReason` on `Button` and `MenuItem`. Internal.
+ *
+ * Unlike `Tooltip` it stays open on a click: someone who clicks a disabled
+ * button is asking why nothing happens.
+ */
+export function ReasonTooltip({ id, reason, children, side }: ReasonTooltipProps) {
+  return (
+    <BaseTooltip.Root disabled={!reason}>
+      <BaseTooltip.Trigger closeOnClick={false} render={children} />
+      <TooltipContent id={id} role="tooltip" side={side}>
+        {reason}
+      </TooltipContent>
+    </BaseTooltip.Root>
   );
 }
 

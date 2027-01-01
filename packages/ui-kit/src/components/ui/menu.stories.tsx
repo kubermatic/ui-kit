@@ -82,6 +82,21 @@ export const RowActions: Story = {
   ),
 };
 
+/** Hover "Delete", or move to it with the arrow keys, to see why it is not available. */
+export const WithDisabledReason: Story = {
+  render: () => (
+    <Menu>
+      <MenuTrigger render={<Button variant="outline">Actions</Button>} />
+      <MenuContent>
+        <MenuItem>Edit</MenuItem>
+        <MenuItem variant="destructive" disabledReason="You need the owner role.">
+          Delete
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  ),
+};
+
 export const WithSelectionAndSubmenu: Story = {
   render: function SelectionStory() {
     const [showNamespace, setShowNamespace] = useState(true);

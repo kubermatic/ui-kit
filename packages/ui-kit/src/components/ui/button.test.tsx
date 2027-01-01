@@ -13,11 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { FormEvent } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Button, buttonVariants } from './button';
+import { TooltipProvider } from './tooltip';
 
 describe('Button', () => {
   it('renders a native button by default', () => {
@@ -77,6 +79,98 @@ describe('Button', () => {
     // and legitimately survives, so assert on class tokens, not substrings.
     expect(button.classList.contains('bg-muted')).toBe(true);
     expect(button.classList.contains('bg-primary')).toBe(false);
+  });
+});
+
+describe('Button with a disabledReason', () => {
+  const REASON = 'You need the editor role.';
+
+  it('can be focused and explains itself, but does nothing', async () => {
+    const onClick = vi.fn();
+    render(
+      <TooltipProvider delay={0}>
+        <Button disabledReason={REASON} onClick={onClick}>
+          Deploy
+        </Button>
+      </TooltipProvider>,
+    );
+
+    await userEvent.tab();
+    const button = screen.getByRole('button', { name: 'Deploy' });
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await waitFor(() => expect(button).toHaveAccessibleDescription(REASON));
+
+    await userEvent.keyboard('{Enter} ');
+    await userEvent.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+  });
+
+  it('explains itself to the pointer', async () => {
+    render(
+      <TooltipProvider delay={0}>
+        <Button disabledReason={REASON}>Deploy</Button>
+      </TooltipProvider>,
+    );
+
+    await userEvent.hover(screen.getByRole('button', { name: 'Deploy' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(REASON);
+  });
+
+  it('does not submit a form, not even with Enter in a field', async () => {
+    const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <input aria-label="Name" />
+        <Button type="submit" disabledReason={REASON}>
+          Save
+        </Button>
+      </form>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'a{Enter}');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('keeps an existing description', () => {
+    render(
+      <>
+        <p id="hint">Takes a minute.</p>
+        <Button aria-describedby="hint" disabledReason={REASON}>
+          Deploy
+        </Button>
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Deploy' })).toHaveAccessibleDescription(
+      'Takes a minute.',
+    );
+  });
+
+  it('stays the same element, with the focus, when the reason goes away', async () => {
+    const onClick = vi.fn();
+    const { rerender } = render(
+      <Button disabledReason={REASON} onClick={onClick}>
+        Deploy
+      </Button>,
+    );
+    await userEvent.tab();
+    const button = screen.getByRole('button', { name: 'Deploy' });
+
+    rerender(
+      <Button disabledReason={undefined} onClick={onClick}>
+        Deploy
+      </Button>,
+    );
+    expect(screen.getByRole('button', { name: 'Deploy' })).toBe(button);
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute('aria-disabled');
+    expect(button).not.toHaveAttribute('aria-describedby');
+
+    await userEvent.click(button);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 });
 
