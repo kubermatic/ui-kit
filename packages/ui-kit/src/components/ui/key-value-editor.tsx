@@ -16,7 +16,7 @@
 'use client';
 
 import { Plus, Trash2 } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import { cn } from '../../lib/utils.js';
 import { Button } from './button.js';
@@ -27,8 +27,19 @@ export interface KeyValuePair {
   value: string;
 }
 
+/** What is wrong with a row, per input. */
+export interface KeyValueError {
+  key?: ReactNode;
+  value?: ReactNode;
+}
+
 export interface KeyValueEditorProps {
   value: readonly KeyValuePair[];
+  /**
+   * Errors by row, at the same index as `value`. Rows without a problem can be
+   * `undefined`, so a sparse array works.
+   */
+  errors?: readonly (KeyValueError | undefined)[];
   onValueChange: (pairs: KeyValuePair[]) => void;
   keyPlaceholder?: string;
   valuePlaceholder?: string;
@@ -57,6 +68,7 @@ export interface KeyValueEditorProps {
  */
 export function KeyValueEditor({
   value,
+  errors,
   onValueChange,
   keyPlaceholder = 'Key',
   valuePlaceholder = 'Value',
@@ -68,11 +80,29 @@ export function KeyValueEditor({
 }: KeyValueEditorProps) {
   const id = useId();
 
+  /*
+   * One id per row, so that React follows the row rather than its position or
+   * its text. The key cannot be part of it: it changes on every keystroke, which
+   * would remount the input being typed in and drop its focus.
+   */
+  const [rows, setRows] = useState(() => ({ ids: value.map((_, i) => i), next: value.length }));
+  let { ids } = rows;
+  if (ids.length !== value.length) {
+    // Rows were added, or `value` was replaced from outside.
+    const added = Math.max(0, value.length - ids.length);
+    ids = [
+      ...ids.slice(0, value.length),
+      ...Array.from({ length: added }, (_, i) => rows.next + i),
+    ];
+    setRows({ ids, next: rows.next + added });
+  }
+
   const update = (index: number, patch: Partial<KeyValuePair>) => {
     onValueChange(value.map((pair, i) => (i === index ? { ...pair, ...patch } : pair)));
   };
 
   const remove = (index: number) => {
+    setRows({ ...rows, ids: ids.filter((_, i) => i !== index) });
     onValueChange(value.filter((_, i) => i !== index));
   };
 
@@ -86,51 +116,59 @@ export function KeyValueEditor({
         <p className="font-sans text-xs text-muted-foreground">{emptyMessage}</p>
       ) : null}
 
-      {value.map((pair, index) => (
-        /*
-         * Keyed by position *and* the row's own key. A pure index key makes
-         * React reuse the input that held row 3's text for row 2 when row 2 is
-         * deleted; a pure key key remounts the input on every keystroke while
-         * the key is being typed. The pair is stable enough for the former and
-         * the index breaks the tie for the latter.
-         */
-        <div key={`${index}-${pair.key}`} className="flex items-start gap-2">
-          <Input
-            aria-label={`${keyPlaceholder} ${index + 1}`}
-            placeholder={keyPlaceholder}
-            value={pair.key}
-            onChange={(event) => update(index, { key: event.target.value })}
-            disabled={disabled}
-            readOnly={readOnly}
-            className="flex-1"
-            id={`${id}-key-${index}`}
-          />
-          <Input
-            aria-label={`${valuePlaceholder} ${index + 1}`}
-            placeholder={valuePlaceholder}
-            value={pair.value}
-            onChange={(event) => update(index, { value: event.target.value })}
-            disabled={disabled}
-            readOnly={readOnly}
-            className="flex-1"
-            id={`${id}-value-${index}`}
-          />
-          {readOnly ? null : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={disabled}
-              onClick={() => remove(index)}
-              /* Named after what it removes: eleven buttons called "Remove"
-               * are eleven identical announcements. */
-              aria-label={pair.key ? `Remove ${pair.key}` : `Remove entry ${index + 1}`}
-            >
-              <Trash2 />
-            </Button>
-          )}
-        </div>
-      ))}
+      {value.map((pair, index) => {
+        const rowId = `${id}-${ids[index]}`;
+        const error = errors?.[index];
+        const keyErrorId = error?.key ? `${rowId}-key-error` : undefined;
+        const valueErrorId = error?.value ? `${rowId}-value-error` : undefined;
+
+        return (
+          <div key={ids[index]} className="flex items-start gap-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <Input
+                aria-label={`${keyPlaceholder} ${index + 1}`}
+                aria-invalid={keyErrorId ? true : undefined}
+                aria-describedby={keyErrorId}
+                placeholder={keyPlaceholder}
+                value={pair.key}
+                onChange={(event) => update(index, { key: event.target.value })}
+                disabled={disabled}
+                readOnly={readOnly}
+                id={`${rowId}-key`}
+              />
+              <RowError id={keyErrorId}>{error?.key}</RowError>
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <Input
+                aria-label={`${valuePlaceholder} ${index + 1}`}
+                aria-invalid={valueErrorId ? true : undefined}
+                aria-describedby={valueErrorId}
+                placeholder={valuePlaceholder}
+                value={pair.value}
+                onChange={(event) => update(index, { value: event.target.value })}
+                disabled={disabled}
+                readOnly={readOnly}
+                id={`${rowId}-value`}
+              />
+              <RowError id={valueErrorId}>{error?.value}</RowError>
+            </div>
+            {readOnly ? null : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={disabled}
+                onClick={() => remove(index)}
+                /* Named after what it removes: eleven buttons called "Remove"
+                 * are eleven identical announcements. */
+                aria-label={pair.key ? `Remove ${pair.key}` : `Remove entry ${index + 1}`}
+              >
+                <Trash2 />
+              </Button>
+            )}
+          </div>
+        );
+      })}
 
       {readOnly ? null : (
         <Button
@@ -146,5 +184,14 @@ export function KeyValueEditor({
         </Button>
       )}
     </div>
+  );
+}
+
+function RowError({ id, children }: { id: string | undefined; children: ReactNode }) {
+  if (!id) return null;
+  return (
+    <p id={id} className="font-sans text-xs font-medium text-destructive-tone">
+      {children}
+    </p>
   );
 }

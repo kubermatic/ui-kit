@@ -15,6 +15,7 @@
  */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { KeyValueEditor, type KeyValuePair } from './key-value-editor';
@@ -117,5 +118,64 @@ describe('KeyValueEditor disabled', () => {
     expect(screen.getByLabelText('Label 1')).toBeInTheDocument();
     expect(screen.getByLabelText('Contents 1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add label' })).toBeInTheDocument();
+  });
+});
+
+describe('KeyValueEditor rows', () => {
+  function Controlled({ initial = PAIRS }: { initial?: KeyValuePair[] }) {
+    const [value, setValue] = useState(initial);
+    return (
+      <>
+        <KeyValueEditor value={value} onValueChange={setValue} />
+        <button type="button" onClick={() => setValue([{ key: 'new', value: 'x' }])}>
+          Replace
+        </button>
+      </>
+    );
+  }
+
+  it('keeps focus while a key is typed', async () => {
+    render(<Controlled initial={[{ key: '', value: '' }]} />);
+
+    await userEvent.type(screen.getByLabelText('Key 1'), 'team');
+    expect(screen.getByLabelText('Key 1')).toHaveValue('team');
+    expect(screen.getByLabelText('Key 1')).toHaveFocus();
+  });
+
+  it('keeps the input of the row below when a row is removed', async () => {
+    render(<Controlled />);
+    const second = screen.getByLabelText('Value 2');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove app' }));
+    expect(screen.getByLabelText('Value 1')).toBe(second);
+    expect(second).toHaveValue('backend');
+  });
+
+  it('follows a value replaced from outside, and can still add rows', async () => {
+    render(<Controlled />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Replace' }));
+    expect(screen.getByLabelText('Key 1')).toHaveValue('new');
+    expect(screen.queryByLabelText('Key 2')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+    expect(screen.getByLabelText('Key 2')).toHaveValue('');
+  });
+});
+
+describe('KeyValueEditor errors', () => {
+  it('attaches each error to its own input', () => {
+    render(
+      <KeyValueEditor
+        value={PAIRS}
+        onValueChange={vi.fn()}
+        errors={[undefined, { key: 'Already used.', value: 'Too long.' }]}
+      />,
+    );
+
+    expect(screen.getByLabelText('Key 2')).toBeInvalid();
+    expect(screen.getByLabelText('Key 2')).toHaveAccessibleDescription('Already used.');
+    expect(screen.getByLabelText('Value 2')).toHaveAccessibleDescription('Too long.');
+    expect(screen.getByLabelText('Key 1')).toBeValid();
   });
 });

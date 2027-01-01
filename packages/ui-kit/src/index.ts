@@ -94,6 +94,7 @@ export {
 export {
   KeyValueEditor,
   type KeyValueEditorProps,
+  type KeyValueError,
   type KeyValuePair,
 } from './components/ui/key-value-editor.js';
 export { TagInput, type TagInputProps } from './components/ui/tag-input.js';
