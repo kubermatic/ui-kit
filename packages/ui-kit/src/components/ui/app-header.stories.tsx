@@ -16,6 +16,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Shapes } from 'lucide-react';
 
+import { cn } from '@/lib/utils';
 import { PLATFORM, CONSOLE, USER } from '@/test/app-fixtures';
 
 import { AppHeader } from './app-header';
@@ -76,6 +77,39 @@ export const WithBrand: Story = {
   ),
 };
 
+/**
+ * At phone width the actions give up space instead of pushing the user menu
+ * off-screen. The label hides below `sm`, and the selector truncates because it
+ * has `min-w-0`.
+ */
+export const Narrow: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  render: () => (
+    <BrandProvider brand={PLATFORM}>
+      <SidebarProvider>
+        <AppHeader
+          brand={<Logo />}
+          actions={
+            <>
+              <a href="#catalog" aria-label="Service Catalog" className={buttonVariants()}>
+                <Shapes />
+                <span className="hidden sm:inline">Service Catalog</span>
+              </a>
+              <button
+                type="button"
+                className={cn(buttonVariants({ variant: 'outline' }), 'min-w-0 shrink')}
+              >
+                <span className="truncate">platform-team:payments:production</span>
+              </button>
+            </>
+          }
+          user={<UserMenu user={USER} onSignOut={() => {}} />}
+        />
+      </SidebarProvider>
+    </BrandProvider>
+  ),
+};
+
 /** The sidebar already shows the brand, so this holds the trail. */
 export const WithBreadcrumbs: Story = {
   render: () => (
@@ -95,4 +129,10 @@ export const WithBrandDark: Story = {
   globals: { theme: 'dark' },
   tags: ['!autodocs'],
   render: WithBrand.render,
+};
+
+export const NarrowDark: Story = {
+  ...Narrow,
+  globals: { ...Narrow.globals, theme: 'dark' },
+  tags: ['!autodocs'],
 };

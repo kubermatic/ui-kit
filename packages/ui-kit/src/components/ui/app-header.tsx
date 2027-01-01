@@ -36,7 +36,13 @@ export interface AppHeaderProps extends Omit<ComponentProps<'header'>, 'children
   brand?: ReactNode;
   /** Middle slot — breadcrumbs, a page title, a search box. */
   children?: ReactNode;
-  /** Right-hand controls: an org selector, a cluster picker, a "New" button. */
+  /**
+   * Right-hand controls: an org selector, a cluster picker, a "New" button.
+   *
+   * The slot shrinks on a narrow screen, so give a long control `min-w-0` and
+   * `truncate` its label, or hide a label below `sm`. Buttons are `shrink-0` by
+   * default and will not give up space on their own.
+   */
   actions?: ReactNode;
   /** Far right, after a divider. `UserMenu` goes here. */
   user?: ReactNode;
@@ -94,7 +100,7 @@ export function AppHeader({
 
       <div className="flex min-w-0 flex-1 items-center gap-3">{children}</div>
 
-      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex min-w-0 items-center gap-2">{actions}</div> : null}
 
       {user ? (
         <div className="flex shrink-0 items-center gap-2 border-l border-border pl-3">{user}</div>
