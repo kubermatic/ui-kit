@@ -4,18 +4,9 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # Installation
 
-## 1. Point the scope at the registry
+## 1. Install the package
 
-The package is published to GitHub Packages, not the public npm registry, so
-the `@kubermatic` scope needs redirecting:
-
-```ini
-# .npmrc
-@kubermatic:registry=https://npm.pkg.github.com
-```
-
-GitHub Packages requires authentication even for reads. In CI, `GITHUB_TOKEN`
-is enough; locally, a personal access token with `read:packages`.
+It is published to the public npm registry, so there is nothing to configure:
 
 ```bash
 npm install @kubermatic/ui-kit
